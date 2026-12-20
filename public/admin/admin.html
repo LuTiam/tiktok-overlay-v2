@@ -1,0 +1,610 @@
+<!doctype html>
+<html lang="th">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TikTok Live Overlay Admin</title>
+  <link rel="stylesheet"
+    href="https://fonts.googleapis.com/css2?family=Kanit:wght@400;500;600;700&family=Itim&family=Prompt:wght@400;500;600;700&family=Sarabun:wght@400;500;600;700&family=Mali:wght@400;600;700&family=Sriracha&family=Pattaya&family=Noto+Sans+Thai:wght@400;600;700&family=Chakra+Petch:wght@500;600;700&family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20,400,0,0" />
+  <link rel="stylesheet" href="./admin.css" />
+</head>
+
+<body>
+  <div class="app-shell">
+    <header class="topbar card">
+      <div class="brand-group">
+        <span class="brand-dot"></span>
+        <div>
+          <h1 id="greeting">TikTok Live Overlay Admin</h1>
+          <div class="key-meta">
+            <span>Overlay Key:</span>
+            <code id="overlayKey" class="masked" data-revealed="false">••••••••••••••••</code>
+            <button type="button" id="toggleKeyBtn" class="btn ghost sm icon-btn" title="เปิด/ซ่อน Key"
+              aria-label="เปิด/ซ่อน Key">
+              <span class="material-symbols-outlined">visibility</span>
+            </button>
+            <button type="button" id="copyKeyBtn" class="btn ghost sm">คัดลอก</button>
+            <button type="button" id="regenKeyBtn" class="btn danger sm">ออกใหม่</button>
+          </div>
+        </div>
+      </div>
+
+      <nav class="nav-tabs" aria-label="หมวดหมู่การตั้งค่า">
+        <button type="button" class="nav-tab active" data-tab="engagement">กดใจ &amp; เหรียญ</button>
+        <button type="button" class="nav-tab" data-tab="alerts">แจ้งเตือน</button>
+        <button type="button" class="nav-tab" data-tab="timer">ตัวนับเวลา</button>
+        <button type="button" class="nav-tab" data-tab="sounds">เสียงของขวัญ</button>
+        <button type="button" id="logoutBtn" class="btn ghost sm">ออกจากระบบ</button>
+      </nav>
+    </header>
+
+    <section class="card connect-card">
+      <div class="section-title">เชื่อมต่อช่อง TikTok Live</div>
+      <div class="connect-row">
+        <input id="tiktokUsername" type="text" placeholder="เช่น lutiam_hoffman" autocomplete="off" />
+        <button type="button" id="connectBtn" class="btn accent">เชื่อมต่อ</button>
+        <button type="button" id="disconnectBtn" class="btn ghost">ตัดการเชื่อมต่อ</button>
+      </div>
+      <div class="status-strip">
+        <span id="connBadge" class="badge">รอการเชื่อมต่อ</span>
+        <span id="connHint" class="hint">ระบุ username แล้วกดเชื่อมต่อเพื่อเริ่มรับข้อมูลแบบเรียลไทม์</span>
+      </div>
+    </section>
+
+    <section class="card links-card">
+      <div class="section-title">ลิงก์ Overlay สำหรับ OBS / TikTok LIVE Studio</div>
+      <div class="link-actions">
+        <button type="button" class="btn ghost sm copy-overlay" data-type="like">Copy Link Overlay กดใจ</button>
+        <button type="button" class="btn ghost sm copy-overlay" data-type="coin">Copy Link Overlay เหรียญ</button>
+        <button type="button" class="btn ghost sm copy-overlay" data-type="alert">Copy Link Overlay แจ้งเตือน</button>
+        <button type="button" class="btn ghost sm copy-overlay" data-type="timer">Copy Link Overlay ตัวนับเวลา</button>
+        <span id="globalToast" class="status-text" role="status"></span>
+      </div>
+    </section>
+
+    <!-- แท็บ 1: กดใจ & เหรียญ -->
+    <div id="panel-engagement" class="tab-panel active">
+      <div class="editor-grid">
+        <section class="card">
+          <div class="card-head-row">
+            <h2>ตั้งค่า Overlay กดใจ &amp; เหรียญ</h2>
+            <div class="sub-switch" role="tablist" aria-label="เลือกโหมดตั้งค่า">
+              <button type="button" class="sub-tab active" data-metric="like">กดใจ</button>
+              <button type="button" class="sub-tab" data-metric="coin">เหรียญ</button>
+            </div>
+          </div>
+
+          <label class="inline-check">
+            <input type="checkbox" id="syncSharedStyle" checked />
+            <span>ใช้รูปแบบ/สี/ฟอนต์/ขนาดร่วมกันทั้ง กดใจ และ เหรียญ</span>
+          </label>
+
+          <form id="engagementForm" novalidate>
+            <div class="form-grid-2">
+              <div>
+                <label for="layoutStyle">รูปแบบ Overlay</label>
+                <select id="layoutStyle">
+                  <option value="glass">Modern Glass</option>
+                  <option value="capsule">Capsule Row</option>
+                  <option value="triangle">3 Triangle Wings</option>
+                </select>
+              </div>
+              <div>
+                <label for="topCount">จำนวนอันดับที่แสดง (Top)</label>
+                <input id="topCount" type="number" min="1" max="20" value="3" />
+              </div>
+              <div>
+                <label for="boardTitle">หัวข้อตารางอันดับ</label>
+                <input id="boardTitle" type="text" value="อันดับกดใจ" />
+              </div>
+              <div>
+                <label for="titleAlign">ตำแหน่งหัวข้อตาราง</label>
+                <select id="titleAlign">
+                  <option value="left">ชิดซ้าย</option>
+                  <option value="center">กึ่งกลาง</option>
+                  <option value="right">ชิดขวา</option>
+                </select>
+              </div>
+              <div>
+                <label for="fontFamily">ฟอนต์ Overlay</label>
+                <select id="fontFamily">
+                  <option value="Kanit">Kanit</option>
+                  <option value="Itim">Itim</option>
+                  <option value="Prompt">Prompt</option>
+                  <option value="Sarabun">Sarabun</option>
+                  <option value="Mali">Mali</option>
+                  <option value="Sriracha">Sriracha</option>
+                  <option value="Pattaya">Pattaya</option>
+                  <option value="Noto Sans Thai">Noto Sans Thai</option>
+                  <option value="Chakra Petch">Chakra Petch</option>
+                  <option value="system-ui">System</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="section-subtitle">ปรับแต่งสีและพื้นหลัง</div>
+            <div class="color-grid">
+              <label class="color-field">
+                <span>สีตัวเลข</span>
+                <input id="colorNumber" type="color" value="#ff5c93" />
+              </label>
+              <label class="color-field">
+                <span>สีชื่อผู้ชม</span>
+                <input id="colorName" type="color" value="#ffffff" />
+              </label>
+              <label class="color-field">
+                <span>สีพื้น / เส้นสี</span>
+                <input id="colorAccent" type="color" value="#ff5c93" />
+              </label>
+              <label class="color-field">
+                <span>สีพื้นหลังการ์ด</span>
+                <input id="colorCardBg" type="color" value="#17141c" />
+              </label>
+            </div>
+
+            <label class="inline-check border-toggle-row">
+              <input type="checkbox" id="showBorder" checked />
+              <span>แสดงขอบกรอบ Overlay</span>
+            </label>
+
+            <div class="form-grid-2">
+              <div>
+                <label for="bgOpacity">ความทึบพื้นหลัง (<span id="bgOpacityVal">0</span>%)</label>
+                <input id="bgOpacity" type="range" min="0" max="100" value="0" />
+              </div>
+              <div>
+                <label for="overlayScale">ขนาด Overlay (<span id="overlayScaleVal">100</span>%)</label>
+                <input id="overlayScale" type="range" min="60" max="150" value="100" />
+              </div>
+            </div>
+
+            <div class="combo-box combo-after-border">
+              <label class="inline-check">
+                <input type="checkbox" id="comboEnabled" />
+                <span>ซ้อนทับ กดใจ &amp; เหรียญ สลับอัตโนมัติในกรอบเดียว</span>
+              </label>
+              <div class="form-grid-2 combo-controls is-disabled" id="comboControls">
+                <div>
+                  <label for="comboAnim">รูปแบบอนิเมชัน</label>
+                  <select id="comboAnim">
+                    <option value="slide">Slide (เลื่อนสลับ)</option>
+                    <option value="flip">Flip 3D (พลิกหมุน)</option>
+                    <option value="fade">Fade / Pop (จางสลับ)</option>
+                  </select>
+                </div>
+                <div>
+                  <label for="comboInterval">ระยะเวลาสลับ (วินาที)</label>
+                  <input id="comboInterval" type="number" min="2" max="60" value="6" />
+                </div>
+              </div>
+
+              <label class="inline-check combo-sub-toggle is-disabled" id="comboLayoutBgRow">
+                <input type="checkbox" id="comboLayoutBg" disabled />
+                <span>แสดงพื้นหลังรูปแบบ Overlay ตอนสลับ Combo</span>
+              </label>
+            </div>
+
+            <div class="btn-row">
+              <button type="submit" class="btn accent">บันทึกการตั้งค่า</button>
+              <button type="button" id="resetBoardBtn" class="btn ghost">รีเซ็ตอันดับ</button>
+              <span id="engagementStatus" class="status-text" role="status"></span>
+            </div>
+          </form>
+
+          <div class="test-box">
+            <div class="section-subtitle">ทดสอบและจัดการข้อมูล</div>
+            <div class="btn-row">
+              <button type="button" id="simLikeBtn" class="btn accent sm">จำลองกดใจ</button>
+              <button type="button" id="simCoinBtn" class="btn accent sm">จำลองเหรียญ</button>
+              <button type="button" id="clearTempBtn" class="btn ghost sm">ล้างชั่วคราว</button>
+              <button type="button" id="resetPermBtn" class="btn danger sm">รีเซ็ตถาวร</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- แท็บ 1: คอลัมน์ขวาของ #panel-engagement -->
+        <section class="card preview-card">
+          <div class="card-head-row">
+            <h2>ตัวอย่าง Overlay (<span id="previewMetricLabel">กดใจ</span>)</h2>
+            <span id="previewModeBadge" class="badge subtle">Sync</span>
+          </div>
+          <div class="checkerboard">
+            <div id="previewStage" class="preview-stage" data-anim="slide">
+              <div id="previewBox" class="preview-board is-active" data-layout="glass" data-metric="like">
+                <div id="previewTitle" class="preview-title">อันดับกดใจ</div>
+                <ul id="previewList" class="preview-list"></ul>
+              </div>
+              <div id="previewBoxSecondary" class="preview-board combo-layer" data-layout="glass" data-metric="coin"
+                hidden>
+                <div id="previewTitleSecondary" class="preview-title">อันดับเหรียญ</div>
+                <ul id="previewListSecondary" class="preview-list"></ul>
+              </div>
+            </div>
+          </div>
+        </section>
+      </div>
+    </div>
+
+    <!-- แท็บ 2: แจ้งเตือน -->
+    <div id="panel-alerts" class="tab-panel">
+      <div class="editor-grid">
+        <section class="card">
+          <div class="card-head-row">
+            <h2>ตั้งค่าการแจ้งเตือน (Alert)</h2>
+          </div>
+          <div class="chip-row alert-type-row" id="alertTypeChips">
+            <button type="button" class="chip active" data-type="gift">ส่งของขวัญ</button>
+            <button type="button" class="chip" data-type="follow">ผู้ติดตาม</button>
+            <button type="button" class="chip" data-type="share">แชร์</button>
+            <button type="button" class="chip" data-type="view">แฟนตัวยง</button>
+            <button type="button" class="chip" data-type="sub">สมาชิก</button>
+          </div>
+
+          <label class="inline-check alert-enable-row">
+            <input type="checkbox" id="alertEnabled" checked />
+            <span>เปิดใช้งานกล่องแจ้งเตือน</span>
+          </label>
+
+          <div id="giftAlertOptions" class="gift-alert-options">
+            <label class="inline-check">
+              <input id="alertShowGiftImage" type="checkbox" checked />
+              <span>แสดงรูปของขวัญ</span>
+            </label>
+            <label class="inline-check">
+              <input id="alertShowCoins" type="checkbox" checked />
+              <span>แสดงจำนวนเหรียญ</span>
+            </label>
+          </div>
+
+          <div class="form-grid-2">
+            <div>
+              <label for="alertDuration">ระยะเวลาแสดงผล (วินาที)</label>
+              <input id="alertDuration" type="number" min="1" max="30" value="4" />
+            </div>
+            <div>
+              <label for="alertFont">ฟอนต์การ์ดแจ้งเตือน</label>
+              <select id="alertFont">
+                <option value="Kanit">Kanit</option>
+                <option value="Itim" selected>Itim</option>
+                <option value="Prompt">Prompt</option>
+                <option value="Sarabun">Sarabun</option>
+                <option value="Mali">Mali</option>
+                <option value="Sriracha">Sriracha</option>
+                <option value="Pattaya">Pattaya</option>
+                <option value="Noto Sans Thai">Noto Sans Thai</option>
+                <option value="Chakra Petch">Chakra Petch</option>
+                <option value="system-ui">System</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="color-grid">
+            <label class="color-field">
+              <span>สีหัวข้อ / ข้อความ</span>
+              <input id="alertColorTitle" type="color" value="#ff5c93" />
+            </label>
+            <label class="color-field">
+              <span>สีชื่อผู้ชม</span>
+              <input id="alertColorName" type="color" value="#ffffff" />
+            </label>
+            <label class="color-field">
+              <span>ขอบ / ไฮไลต์</span>
+              <input id="alertColorAccent" type="color" value="#ff5c93" />
+            </label>
+            <label class="color-field">
+              <span>พื้นหลังการ์ด</span>
+              <input id="alertColorBg" type="color" value="#17141c" />
+            </label>
+          </div>
+
+          <label class="inline-check border-toggle-row">
+            <input type="checkbox" id="alertShowBorder" checked />
+            <span>แสดงขอบกรอบแจ้งเตือน</span>
+          </label>
+
+          <div class="form-grid-2">
+            <div>
+              <label for="alertBgOpacity">ความทึบพื้นหลัง (<span id="alertBgOpacityVal">70</span>%)</label>
+              <input id="alertBgOpacity" type="range" min="0" max="100" value="70" />
+            </div>
+            <div>
+              <label for="alertScale">ขนาดการ์ด (<span id="alertScaleVal">100</span>%)</label>
+              <input id="alertScale" type="range" min="50" max="150" value="100" />
+            </div>
+          </div>
+
+          <div id="giftAlertSoundBox" class="alert-sound-box">
+            <div class="alert-sound-head">
+              <strong>เสียงแจ้งเตือนของขวัญ (สำรองเมื่อไม่มีในฐานข้อมูล)</strong>
+              <span id="alertSoundDbBadge" class="badge">ตรวจกฎฐานข้อมูล...</span>
+            </div>
+            <div class="form-grid-2">
+              <div>
+                <label for="alertSoundMode">โหมด/ไฟล์เสียง</label>
+                <select id="alertSoundMode">
+                  <option value="default">Chime (default)</option>
+                  <option value="fanfare">Fanfare</option>
+                  <option value="arcade">Arcade</option>
+                  <option value="custom">ไฟล์เสียงกำหนดเอง</option>
+                </select>
+              </div>
+              <div>
+                <label for="alertSoundVolume">ความดังเสียง (<span id="alertSoundVolumeVal">80</span>%)</label>
+                <input id="alertSoundVolume" type="range" min="0" max="100" value="80" />
+              </div>
+            </div>
+            <div class="btn-row">
+              <button type="button" id="alertSoundUploadBtn" class="btn ghost sm">เพิ่มเสียง</button>
+              <input id="alertSoundFileInput" type="file" accept=".mp3,.wav,.ogg,.m4a,audio/*" hidden />
+              <button type="button" id="alertSoundTestBtn" class="btn ghost sm">ทดสอบเสียง</button>
+              <span id="alertSoundStatus" class="hint"></span>
+            </div>
+          </div>
+
+          <div class="btn-row">
+            <button type="button" id="saveAlertBtn" class="btn accent">บันทึกการตั้งค่าแจ้งเตือน</button>
+            <button type="button" id="testAlertBtn" class="btn ghost">ทดสอบแจ้งเตือน</button>
+            <span id="alertStatus" class="status-text" role="status"></span>
+          </div>
+        </section>
+
+        <div class="stack-col">
+          <!-- แท็บ 2: คอลัมน์ขวาของ #panel-alerts -->
+          <section class="card preview-card">
+            <div class="card-head-row">
+              <h2>ตัวอย่าง Overlay แจ้งเตือน</h2>
+              <button id="alertMuteBtn" type="button" class="alert-mute-btn" aria-pressed="false"
+                aria-label="เปิด/ปิดเสียงแจ้งเตือน" title="ปิดเสียงแจ้งเตือน">
+                <span class="material-symbols-outlined">volume_up</span>
+              </button>
+            </div>
+            <div class="checkerboard compact alert-preview-stage">
+              <div id="alertPreviewCard" class="alert-preview-card is-idle">
+                <div class="alert-avatar-wrap">
+                  <img id="alertPreviewAvatar" alt="" hidden />
+                  <span id="alertPreviewAvatarFallback">T</span>
+                </div>
+                <div class="alert-content">
+                  <div id="alertPreviewTag" class="alert-tag"></div>
+                  <div id="alertPreviewUser" class="alert-user"></div>
+                  <div class="alert-sub-row">
+                    <div id="alertPreviewSub" class="alert-sub"></div>
+                    <span id="alertPreviewCoins" class="alert-coins" hidden></span>
+                  </div>
+                </div>
+                <img id="alertPreviewGiftImg" class="alert-preview-gift-img" alt="" hidden />
+              </div>
+            </div>
+          </section>
+
+          <section class="card">
+            <div class="card-head-row">
+              <h2>คิวแจ้งเตือนที่รอแสดงผล (<span id="queueCount">0</span>)</h2>
+              <button type="button" id="clearQueueBtn" class="btn danger sm">เคลียร์คิว</button>
+            </div>
+            <ul id="queueList" class="queue-list">
+              <li class="empty">ไม่มีรายการรอแสดงผล</li>
+            </ul>
+          </section>
+        </div>
+      </div>
+    </div>
+
+    <!-- แท็บ 3: ตัวนับเวลา -->
+    <section id="panel-timer" class="tab-panel">
+      <div class="timer-layout-grid">
+        <div class="timer-left-col">
+          <div class="card timer-card">
+            <div class="card-head">
+              <h3>⏳ ควบคุมตัวจับเวลา</h3>
+            </div>
+
+            <div class="timer-inputs-2col">
+              <label class="field">
+                <span>ข้อความหัวข้อด้านบน</span>
+                <input type="text" id="timerLabelTop" value="พักแป๊บนึงน้าา ~" placeholder="พักแป๊บนึงน้าา ~" />
+              </label>
+              <label class="field">
+                <span>ข้อความเมื่อหมดเวลา</span>
+                <input type="text" id="timerLabelSub" value="หมดเวลาแล้วน้าา!" placeholder="หมดเวลาแล้วน้าา!" />
+              </label>
+            </div>
+
+            <div class="timer-adjust-grid">
+              <div class="adjust-box adjust-add">
+                <div class="adjust-title">เพิ่มเวลา (+)</div>
+                <div class="adjust-btns">
+                  <button type="button" class="step-btn add" data-delta="60">+1 นาที</button>
+                  <button type="button" class="step-btn add" data-delta="300">+5 นาที</button>
+                  <button type="button" class="step-btn add" data-delta="600">+10 นาที</button>
+                  <button type="button" class="step-btn add" data-delta="1800">+30 นาที</button>
+                  <button type="button" class="step-btn add full" data-delta="3600">+1 ชม.</button>
+                </div>
+              </div>
+
+              <div class="adjust-box adjust-sub">
+                <div class="adjust-title">ลดเวลา (-)</div>
+                <div class="adjust-btns">
+                  <button type="button" class="step-btn sub" data-delta="-60">-1 นาที</button>
+                  <button type="button" class="step-btn sub" data-delta="-300">-5 นาที</button>
+                  <button type="button" class="step-btn sub" data-delta="-600">-10 นาที</button>
+                  <button type="button" class="step-btn sub" data-delta="-1800">-30 นาที</button>
+                  <button type="button" class="step-btn sub full" data-delta="-3600">-1 ชม.</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="timer-action-row">
+              <button type="button" id="timerToggleBtn" class="btn-timer-start">▶ เริ่มนับ</button>
+              <button type="button" id="timerResetBtn" class="btn-timer-reset">↺ รีเซ็ต (10:00)</button>
+            </div>
+            <button type="button" id="timerClearZeroBtn" class="btn-timer-clear">ล้างเวลาเป็น 00:00:00</button>
+          </div>
+
+          <div class="card timer-card">
+            <div class="card-head">
+              <h3>🎨 รูปแบบ ธีม และฟอนต์ตัวจับเวลา</h3>
+            </div>
+
+            <div class="timer-inputs-2col">
+              <label class="field">
+                <span>รูปร่างกรอบ</span>
+                <select id="timerFrame">
+                  <option value="shape-card">การ์ดมน</option>
+                  <option value="shape-pill">แคปซูล (Pill)</option>
+                  <option value="shape-square">เหลี่ยมมินิมอล</option>
+                </select>
+              </label>
+              <label class="field">
+                <span>ธีมสี</span>
+                <select id="timerTheme">
+                  <option value="theme-sakura">Sakura Pink</option>
+                  <option value="theme-dark">Dark Minimal</option>
+                  <option value="theme-pastel">Pastel Sky</option>
+                  <option value="theme-gold">Luxury Gold</option>
+                </select>
+              </label>
+            </div>
+
+            <div class="timer-inputs-2col">
+              <label class="field">
+                <span>ขนาดตัวจับเวลา</span>
+                <select id="timerSize">
+                  <option value="size-small">เล็ก</option>
+                  <option value="size-medium">กลาง</option>
+                  <option value="size-large" selected>ใหญ่</option>
+                </select>
+              </label>
+              <label class="field">
+                <span>ฟอนต์ตัวเลขและข้อความ</span>
+                <select id="timerFont">
+                  <option value="Kanit">Kanit (Default)</option>
+                  <option value="Itim">Itim</option>
+                  <option value="Prompt">Prompt</option>
+                  <option value="Sarabun">Sarabun</option>
+                  <option value="Mali">Mali</option>
+                  <option value="Sriracha">Sriracha</option>
+                  <option value="Pattaya">Pattaya</option>
+                  <option value="Noto Sans Thai">Noto Sans Thai</option>
+                  <option value="Chakra Petch">Chakra Petch</option>
+                  <option value="system-ui">System</option>
+                </select>
+              </label>
+            </div>
+
+            <div class="timer-inputs-2col">
+              <label class="field">
+                <span>สเกลข้อความรอง (<span id="timerSmallScaleVal">100</span>%)</span>
+                <input type="range" id="timerSmallScale" min="70" max="160" value="100" />
+              </label>
+              <label class="field">
+                <span>ความทึบพื้นหลัง (<span id="timerBgOpacityVal">88</span>%)</span>
+                <input type="range" id="timerBgOpacity" min="0" max="100" value="88" />
+              </label>
+            </div>
+
+            <label class="timer-color-row">
+              <span>สีตัวอักษรหลัก</span>
+              <input type="color" id="timerTextColor" value="#ffffff" />
+            </label>
+
+            <div class="timer-save-row">
+              <button type="button" id="saveTimerBtn" class="btn accent">บันทึกการตั้งค่าตัวจับเวลา</button>
+              <span id="timerStatus" class="status-text"></span>
+            </div>
+          </div>
+        </div>
+
+        <div class="timer-right-col">
+          <div class="card timer-preview-wrap">
+            <div class="card-head">
+              <h3>👁 ตัวอย่าง Overlay ตัวจับเวลา</h3>
+            </div>
+            <div class="timer-checkerboard">
+              <div id="timerPreviewCard" class="timer-preview-card shape-card theme-sakura size-small">
+                <div id="timerPreviewTop" class="timer-preview-top">พักแป๊บนึงน้าา ~</div>
+                <div id="timerDisplay" class="timer-display">00:10:00</div>
+                <div id="timerPreviewSub" class="timer-preview-sub" hidden>หมดเวลาแล้วน้าา!</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- แท็บ 4: เสียงของขวัญ -->
+    <div id="panel-sounds" class="tab-panel">
+      <div class="editor-grid">
+        <section class="card">
+          <h2>ตั้งค่าเสียงแยกตามของขวัญ</h2>
+          <label for="soundGiftSearch">เลือกของขวัญจากรายการที่เคยเจอ</label>
+          <div class="gift-picker" id="giftPicker">
+            <button type="button" class="gift-picker-trigger" id="giftPickerTrigger" aria-expanded="false">
+              <span id="giftPickerLabel">-- เลือกของขวัญ --</span>
+              <span class="material-symbols-outlined">expand_more</span>
+            </button>
+
+            <div class="gift-picker-menu" id="giftPickerMenu" hidden>
+              <div class="gift-picker-search-wrap">
+                <input id="soundGiftSearch" type="search" class="gift-picker-search"
+                  placeholder="ค้นหาชื่อของขวัญ, Gift ID หรือจำนวนเหรียญ..." autocomplete="off" />
+              </div>
+              <ul class="gift-picker-list" id="giftPickerList" role="listbox"></ul>
+            </div>
+
+            <select id="soundGiftSelect" class="sr-only-select" tabindex="-1" aria-hidden="true">
+              <option value="">-- เลือกของขวัญ --</option>
+            </select>
+          </div>
+
+          <label for="soundGiftCustom">หรือพิมพ์ชื่อของขวัญ / Gift ID เอง</label>
+          <input id="soundGiftCustom" type="text" placeholder="เช่น Rose หรือ 5655" />
+
+          <label class="inline-check">
+            <input type="checkbox" id="soundEnabled" checked />
+            <span>เปิดใช้งานเสียงสำหรับของขวัญชิ้นนี้</span>
+          </label>
+
+          <div class="form-grid-2">
+            <div>
+              <label for="soundFile">ไฟล์เสียง</label>
+              <select id="soundFile">
+                <option value="chime.mp3">Chime (นุ่มนวล)</option>
+                <option value="arcade.mp3">Arcade 8-bit</option>
+                <option value="fanfare.mp3">Fanfare</option>
+              </select>
+            </div>
+            <div>
+              <label for="soundVolume">ความดังเสียง (<span id="soundVolumeVal">80</span>%)</label>
+              <input id="soundVolume" type="range" min="0" max="100" value="80" />
+            </div>
+          </div>
+
+          <div class="btn-row">
+            <button type="button" id="saveSoundBtn" class="btn accent">บันทึกเสียงของขวัญ</button>
+            <button type="button" id="testSoundBtn" class="btn ghost">ทดสอบเสียง</button>
+            <span id="soundStatus" class="status-text" role="status"></span>
+          </div>
+        </section>
+
+        <section class="card">
+          <div class="card-head-row">
+            <h2>รายการของขวัญที่ตั้งไว้</h2>
+            <div class="sound-head-controls">
+              <button type="button" id="exportSoundsBtn" class="btn ghost sm">Export JSON</button>
+              <button type="button" id="importSoundsBtn" class="btn ghost sm">Import JSON</button>
+              <input id="importSoundsFile" type="file" accept="application/json,.json" hidden />
+              <input id="soundSearch" type="search" class="search-input" placeholder="ค้นหาของขวัญ..." />
+            </div>
+          </div>
+          <ul id="soundList" class="sound-list"></ul>
+        </section>
+      </div>
+    </div>
+  </div>
+
+  <script src="./admin.js"></script>
+</body>
+
+</html>

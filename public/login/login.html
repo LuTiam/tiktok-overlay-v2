@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>เข้าสู่ระบบ - TikTok Overlay</title>
+  <link rel="stylesheet" href="./login.css" />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20,400,0,0" />
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
+</head>
+<body>
+  <main class="card">
+    <h1>TikTok Overlay</h1>
+    <p class="subtitle">เข้าสู่ระบบเพื่อจัดการ Overlay ของคุณ</p>
+
+    <div class="tabs">
+      <button type="button" id="tabLogin" class="tab active">เข้าสู่ระบบ</button>
+      <button type="button" id="tabRegister" class="tab">สมัครสมาชิก</button>
+    </div>
+
+    <form id="authForm" novalidate>
+      <label for="username">Username</label>
+      <input id="username" name="username" autocomplete="username" />
+      <p id="usernameError" class="field-error hidden" role="alert"></p>
+
+      <label for="password">Password</label>
+      <div class="input-wrap">
+        <input id="password" name="password" type="password" autocomplete="current-password" />
+        <button type="button" class="toggle-pw" data-target="password" aria-label="ดูรหัสผ่าน" aria-pressed="false">
+          <span class="material-symbols-outlined">visibility</span>
+        </button>
+      </div>
+      <p id="passwordError" class="field-error hidden" role="alert"></p>
+
+      <div id="confirmPasswordGroup" class="hidden">
+        <label for="confirmPassword">ยืนยัน Password</label>
+        <div class="input-wrap">
+          <input id="confirmPassword" name="confirmPassword" type="password" autocomplete="new-password" />
+          <button type="button" class="toggle-pw" data-target="confirmPassword" aria-label="ดูยืนยันรหัสผ่าน" aria-pressed="false">
+            <span class="material-symbols-outlined">visibility</span>
+          </button>
+        </div>
+        <p id="confirmPasswordError" class="field-error hidden" role="alert"></p>
+      </div>
+
+      <div id="tiktokGroup" class="hidden">
+        <label for="tiktok">TikTok Username (ไม่บังคับ)</label>
+        <input id="tiktok" name="tiktok" placeholder="@username" />
+        <p id="tiktokError" class="field-error hidden" role="alert"></p>
+      </div>
+
+      <button type="submit" id="submitBtn" class="primary">เข้าสู่ระบบ</button>
+    </form>
+
+    <div class="divider">หรือ</div>
+    <div id="googleBtn" class="google-wrap"></div>
+
+    <p id="message" class="message" role="status"></p>
+  </main>
+
+  <script src="./login.js"></script>
+</body>
+</html>
