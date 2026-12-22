@@ -1,0 +1,351 @@
+:root {
+    --timer-font: "Kanit", system-ui, sans-serif;
+    --timer-text-color: #ffffff;
+    --timer-bg-alpha: 0.88;
+    --timer-small-scale: 1;
+    --timer-digit-scale: 1;
+    --timer-bg-rgb: 255, 118, 168;
+    --timer-border-color: rgba(255, 255, 255, 0.35);
+    --timer-glow: rgba(255, 118, 168, 0.35);
+}
+
+* {
+    box-sizing: border-box;
+}
+
+html,
+body.overlay-body {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    height: 100%;
+    background: transparent !important;
+    overflow: hidden;
+    font-family: var(--timer-font);
+}
+
+.timer-stage {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    padding: 96px 24px 24px 96px;
+    display: flex;
+    align-items: flex-start;
+    justify-content: flex-start;
+    animation: timerStageEnter 0.36s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.timer-card {
+    position: relative;
+    z-index: 2;
+    display: inline-flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    min-width: 280px;
+    padding: 20px 32px;
+    color: var(--timer-text-color);
+    background: rgba(var(--timer-bg-rgb), var(--timer-bg-alpha));
+    border: 2px solid var(--timer-border-color);
+    box-shadow: 0 14px 36px rgba(0, 0, 0, 0.35), 0 0 24px var(--timer-glow);
+    backdrop-filter: blur(10px);
+    transform: translateZ(0);
+    backface-visibility: hidden;
+    transition: border-color 0.2s ease, background-color 0.2s ease;
+    will-change: transform;
+    animation: timerCardGlow 3.2s ease-in-out infinite;
+}
+
+/* Shapes */
+.timer-card.shape-card {
+    border-radius: 26px;
+}
+
+.timer-card.shape-pill {
+    border-radius: 999px;
+    padding: 18px 40px;
+}
+
+.timer-card.shape-square {
+    border-radius: 10px;
+}
+
+/* Themes */
+.timer-card.theme-sakura {
+    --timer-bg-rgb: 236, 72, 153;
+    --timer-border-color: rgba(251, 207, 232, 0.65);
+    --timer-glow: rgba(236, 72, 153, 0.42);
+}
+
+.timer-card.theme-dark {
+    --timer-bg-rgb: 20, 22, 32;
+    --timer-border-color: rgba(255, 255, 255, 0.2);
+    --timer-glow: rgba(0, 0, 0, 0.45);
+}
+
+.timer-card.theme-pastel {
+    --timer-bg-rgb: 56, 189, 248;
+    --timer-border-color: rgba(224, 242, 254, 0.72);
+    --timer-glow: rgba(56, 189, 248, 0.38);
+}
+
+.timer-card.theme-gold {
+    --timer-bg-rgb: 120, 83, 18;
+    --timer-border-color: rgba(253, 224, 71, 0.75);
+    --timer-glow: rgba(250, 204, 21, 0.35);
+}
+
+/* Sizes */
+.timer-card.size-small {
+    --base-top: 14px;
+    --base-digit: 36px;
+    --base-sub: 14px;
+}
+
+.timer-card.size-medium {
+    --base-top: 18px;
+    --base-digit: 52px;
+    --base-sub: 17px;
+}
+
+.timer-card.size-large {
+    --base-top: 22px;
+    --base-digit: 70px;
+    --base-sub: 20px;
+}
+
+.timer-top {
+    font-size: calc(var(--base-top, 18px) * var(--timer-small-scale));
+    font-weight: 600;
+    line-height: 1.25;
+    color: inherit;
+    text-shadow: 0 2px 10px rgba(0, 0, 0, 0.45);
+    transition: color 0.16s ease;
+}
+
+.timer-display {
+    font-size: calc(var(--base-digit, 52px) * var(--timer-digit-scale));
+    font-weight: 700;
+    line-height: 1.05;
+    letter-spacing: 0.04em;
+    font-variant-numeric: tabular-nums;
+    color: inherit;
+    text-shadow: 0 3px 14px rgba(0, 0, 0, 0.5);
+    transition: color 0.16s ease;
+}
+
+.timer-sub {
+    margin-top: 2px;
+    font-size: calc(var(--base-sub, 16px) * var(--timer-small-scale));
+    font-weight: 700;
+    color: inherit;
+    text-shadow: 0 2px 10px rgba(0, 0, 0, 0.55);
+}
+
+/* State & feedback animations */
+.timer-card.is-running {
+    animation: timerCardTickGlow 1s ease-in-out infinite;
+}
+
+.timer-card.is-time-add {
+    border-color: rgba(74, 222, 128, 0.92);
+    box-shadow: 0 14px 36px rgba(0, 0, 0, 0.35), 0 0 24px rgba(74, 222, 128, 0.5);
+    animation: timerPulseAdd 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.timer-card.is-time-add .timer-display {
+    color: #4ade80;
+    animation: timerDigitAdd 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.timer-card.is-time-add .timer-top {
+    color: #bbf7d0;
+}
+
+.timer-card.is-time-sub {
+    border-color: rgba(248, 113, 113, 0.92);
+    box-shadow: 0 14px 36px rgba(0, 0, 0, 0.35), 0 0 24px rgba(248, 113, 113, 0.5);
+    animation: timerShakeSub 0.42s ease-out both;
+}
+
+.timer-card.is-time-sub .timer-display {
+    color: #f87171;
+    animation: timerDigitSub 0.42s ease-out both;
+}
+
+.timer-card.is-time-sub .timer-top {
+    color: #fecaca;
+}
+
+.timer-card.is-time-expired {
+    border-color: #ef4444 !important;
+    animation: timerExpiredAlert 1.3s ease-in-out infinite;
+}
+
+@keyframes timerStageEnter {
+    from {
+        opacity: 0;
+        transform: translateY(10px) scale(0.97);
+    }
+
+    to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+    }
+}
+
+@keyframes timerCardGlow {
+    0%,
+    100% {
+        box-shadow: 0 14px 36px rgba(0, 0, 0, 0.35), 0 0 18px var(--timer-glow);
+    }
+
+    50% {
+        box-shadow: 0 16px 40px rgba(0, 0, 0, 0.38), 0 0 30px var(--timer-glow);
+    }
+}
+
+@keyframes timerCardTickGlow {
+    0%,
+    100% {
+        transform: scale(1);
+        box-shadow: 0 14px 36px rgba(0, 0, 0, 0.35), 0 0 18px var(--timer-glow);
+    }
+
+    50% {
+        transform: scale(1.012);
+        box-shadow: 0 14px 36px rgba(0, 0, 0, 0.35), 0 0 28px var(--timer-glow);
+    }
+}
+
+@keyframes timerPulseAdd {
+    0% {
+        transform: scale(1);
+    }
+
+    45% {
+        transform: scale(1.045);
+    }
+
+    100% {
+        transform: scale(1);
+    }
+}
+
+@keyframes timerDigitAdd {
+    0% {
+        transform: scale(1);
+        text-shadow: 0 0 0 rgba(74, 222, 128, 0);
+    }
+
+    45% {
+        transform: scale(1.06);
+        text-shadow: 0 0 14px rgba(74, 222, 128, 0.75);
+    }
+
+    100% {
+        transform: scale(1);
+        text-shadow: 0 3px 14px rgba(0, 0, 0, 0.5);
+    }
+}
+
+@keyframes timerShakeSub {
+    0%,
+    100% {
+        transform: translateX(0);
+    }
+
+    25% {
+        transform: translateX(-5px);
+    }
+
+    55% {
+        transform: translateX(5px);
+    }
+
+    80% {
+        transform: translateX(-2px);
+    }
+}
+
+@keyframes timerDigitSub {
+    0%,
+    100% {
+        transform: translateX(0);
+        text-shadow: 0 3px 14px rgba(0, 0, 0, 0.5);
+    }
+
+    30%,
+    70% {
+        text-shadow: 0 0 12px rgba(248, 113, 113, 0.75);
+    }
+}
+
+@keyframes timerExpiredAlert {
+    0%,
+    100% {
+        border-color: rgba(239, 68, 68, 0.9);
+        box-shadow: 0 0 0 1px rgba(239, 68, 68, 0.45), 0 0 14px rgba(239, 68, 68, 0.45);
+    }
+
+    50% {
+        border-color: rgba(248, 113, 113, 1);
+        box-shadow: 0 0 0 2px rgba(239, 68, 68, 0.8), 0 0 28px rgba(239, 68, 68, 0.85);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .timer-stage,
+    .timer-card,
+    .timer-card.is-running,
+    .timer-card.is-time-add,
+    .timer-card.is-time-sub,
+    .timer-card.is-time-expired,
+    .timer-card.is-time-add .timer-display,
+    .timer-card.is-time-sub .timer-display,
+    .timer-sticker-motion {
+        animation: none !important;
+        transition: none !important;
+    }
+}
+
+/* Stickers */
+.timer-sticker-layer {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    overflow: visible;
+}
+
+.timer-sticker {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 120px;
+    height: auto;
+    transform-origin: top left;
+    user-select: none;
+    will-change: transform;
+    filter: drop-shadow(0 6px 14px rgba(0, 0, 0, 0.35));
+}
+
+.timer-sticker-motion {
+    display: block;
+    width: 100%;
+    height: auto;
+    transform-origin: center center;
+    animation: timerStickerFloat 3.6s ease-in-out infinite;
+    will-change: transform;
+}
+
+@keyframes timerStickerFloat {
+    0%,
+    100% {
+        transform: translateY(0) rotate(0deg);
+    }
+
+    50% {
+        transform: translateY(-4px) rotate(1.2deg);
+    }
+}

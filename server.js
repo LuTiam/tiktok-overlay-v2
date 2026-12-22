@@ -11,16 +11,25 @@ import {
   verifyGoogleCredential
 } from "./src/auth.js";
 import { requireAuth } from "./src/middleware/requireAuth.js";
-import settingsRouter from "./src/routes/settings.js";
+import settingsRouter, { buildSettingsResponse } from "./src/routes/settings.js";
 import { createTikTokConnector, loadEulerApiKey } from "./tiktok-connector.js";
 
 const app = express();
 const PORT = Number(process.env.PORT) || 3000;
 const APP_BASE_DIR = path.resolve(".");
 const IS_RENDER = Boolean(process.env.RENDER);
+const MAX_AUDIO_DATA_URL_LEN = 2_500_000;
 
 app.use(express.json({ limit: "25mb" }));
-app.use(express.static(path.resolve(APP_BASE_DIR, "public")));
+app.use(
+  express.static(path.resolve(APP_BASE_DIR, "public"), {
+    setHeaders(res, filePath) {
+      if (/\.(html|css|js)$/i.test(filePath)) {
+        res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate");
+      }
+    }
+  })
+);
 
 const server = http.createServer(app);
 const wss = new WebSocketServer({ server });
@@ -35,11 +44,37 @@ const activeOverlayKeyByUser = new Map();
 const connectorsByUser = new Map();
 // Map<userId, Map<string, string>>
 const giftImageCacheByUser = new Map();
+// Map<userId, Map<string, object>>
+const giftSoundRulesCacheByUser = new Map();
+// Map<userId, { running: boolean, remainingSeconds: number, endAt: number | null, updatedAt: number }>
+const timerRuntimeByUser = new Map();
+// Map<userId, Map<string, number>>
+const streakTotalsByUser = new Map();
+const streakRepeatsByUser = new Map();
+const recentGiftDedupByUser = new Map();
 
 const eulerApiKey = loadEulerApiKey({
   baseDir: APP_BASE_DIR,
   isRender: IS_RENDER
 });
+
+function normalizeGiftId(val) {
+  return String(val ?? "").trim();
+}
+
+function normalizeGiftNameKey(val) {
+  return String(val ?? "").trim().toLowerCase();
+}
+
+function getUserMap(store, userId) {
+  const uid = String(userId || "");
+  let m = store.get(uid);
+  if (!m) {
+    m = new Map();
+    store.set(uid, m);
+  }
+  return m;
+}
 
 function addSocketToMap(map, key, ws) {
   if (!key) return;
@@ -59,40 +94,86 @@ function removeSocketFromMap(map, key, ws) {
   if (set.size === 0) map.delete(key);
 }
 
-function broadcastToUser(userId, payload) {
-  const raw = JSON.stringify(payload);
-  const sockets = clientsByUser.get(String(userId));
+function closeSocketsForKey(overlayKey) {
+  if (!overlayKey) return;
+  const sockets = clientsByKey.get(String(overlayKey));
   if (!sockets) return;
-  for (const ws of sockets) {
-    if (ws.readyState === 1) ws.send(raw);
+  for (const ws of Array.from(sockets)) {
+    try {
+      ws.close(4001, "Overlay key rotated");
+    } catch (_) {}
+  }
+  clientsByKey.delete(String(overlayKey));
+}
+
+function sendRawToSets(sets, raw) {
+  const sent = new Set();
+  for (const set of sets) {
+    if (!set) continue;
+    for (const ws of set) {
+      if (sent.has(ws)) continue;
+      sent.add(ws);
+      if (ws.readyState === 1) ws.send(raw);
+    }
   }
 }
 
-function broadcastToOverlayKey(overlayKey, payload) {
-  if (!overlayKey) return;
+function broadcastToUserAndKey(userId, overlayKey, payload) {
   const raw = JSON.stringify(payload);
-  const sockets = clientsByKey.get(String(overlayKey));
-  if (!sockets) return;
-  for (const ws of sockets) {
-    if (ws.readyState === 1) ws.send(raw);
+  const sets = [clientsByUser.get(String(userId))];
+  if (overlayKey) sets.push(clientsByKey.get(String(overlayKey)));
+  sendRawToSets(sets, raw);
+}
+
+function buildTimerSyncPayload(userId, timerCfg = {}) {
+  const uid = String(userId || "");
+  const runtime = timerRuntimeByUser.get(uid);
+  const now = Date.now();
+  const cfg = timerCfg && typeof timerCfg === "object" ? timerCfg : {};
+
+  let running = Boolean(runtime?.running ?? cfg.running);
+  let endAt = typeof runtime?.endAt === "number" ? runtime.endAt : null;
+  let remainingSeconds = Number.isFinite(Number(runtime?.remainingSeconds))
+    ? Number(runtime.remainingSeconds)
+    : Number(cfg.remainingSeconds ?? cfg.seconds ?? 600);
+
+  if (running && typeof endAt === "number") {
+    remainingSeconds = Math.max(0, Math.ceil((endAt - now) / 1000));
+    if (remainingSeconds <= 0) {
+      running = false;
+      endAt = null;
+      timerRuntimeByUser.set(uid, {
+        running: false,
+        remainingSeconds: 0,
+        endAt: null,
+        updatedAt: now
+      });
+    }
   }
+
+  return {
+    type: "timerSync",
+    timer: {
+      ...cfg,
+      running,
+      endAt,
+      remainingSeconds,
+      syncedAt: now
+    }
+  };
 }
 
 function cacheKnownGiftImage(userId, gift) {
   const uid = String(userId || "");
   if (!uid || !gift) return;
-  let map = giftImageCacheByUser.get(uid);
-  if (!map) {
-    map = new Map();
-    giftImageCacheByUser.set(uid, map);
-  }
+  const map = getUserMap(giftImageCacheByUser, uid);
   const img = String(gift.image || "").trim();
   if (!img) return;
   if (gift.id !== undefined && gift.id !== null) {
-    map.set(`id:${String(gift.id).trim().toLowerCase()}`, img);
+    map.set(`id:${normalizeGiftNameKey(gift.id)}`, img);
   }
   if (gift.name) {
-    map.set(`name:${String(gift.name).trim().toLowerCase()}`, img);
+    map.set(`name:${normalizeGiftNameKey(gift.name)}`, img);
   }
 }
 
@@ -101,8 +182,8 @@ async function resolveGiftImage(userId, eventData) {
   const direct = String(eventData?.giftImage || eventData?.image || "").trim();
   if (direct) return direct;
 
-  const giftId = String(eventData?.giftId ?? eventData?.id ?? "").trim().toLowerCase();
-  const giftName = String(eventData?.giftName ?? eventData?.name ?? "").trim().toLowerCase();
+  const giftId = normalizeGiftNameKey(eventData?.giftId ?? eventData?.id ?? "");
+  const giftName = normalizeGiftNameKey(eventData?.giftName ?? eventData?.name ?? "");
 
   let map = giftImageCacheByUser.get(uid);
   if (!map) {
@@ -115,8 +196,8 @@ async function resolveGiftImage(userId, eventData) {
     for (const g of rows || []) {
       const img = String(g.image || "").trim();
       if (!img) continue;
-      if (g.id) map.set(`id:${String(g.id).trim().toLowerCase()}`, img);
-      if (g.name) map.set(`name:${String(g.name).trim().toLowerCase()}`, img);
+      if (g.id) map.set(`id:${normalizeGiftNameKey(g.id)}`, img);
+      if (g.name) map.set(`name:${normalizeGiftNameKey(g.name)}`, img);
     }
     giftImageCacheByUser.set(uid, map);
   }
@@ -124,6 +205,110 @@ async function resolveGiftImage(userId, eventData) {
   if (giftId && map.has(`id:${giftId}`)) return map.get(`id:${giftId}`);
   if (giftName && map.has(`name:${giftName}`)) return map.get(`name:${giftName}`);
   return "";
+}
+
+async function resolveGiftSoundRuleForUser(userId, giftId, giftName) {
+  const uid = String(userId || "");
+  const cleanId = normalizeGiftId(giftId);
+  const cleanName = normalizeGiftNameKey(giftName);
+
+  let map = giftSoundRulesCacheByUser.get(uid);
+  if (!map) {
+    const { data: rows } = await supabase
+      .from("gift_sound_rules")
+      .select("gift_id, enabled, mode, volume, custom_sound_name, custom_sound_data")
+      .eq("user_id", userId);
+
+    map = new Map();
+    for (const r of rows || []) {
+      const gid = normalizeGiftId(r.gift_id);
+      if (!gid) continue;
+      const rawAudio = typeof r.custom_sound_data === "string" ? r.custom_sound_data : "";
+      map.set(normalizeGiftNameKey(gid), {
+        giftId: gid,
+        enabled: Number(r.enabled) !== 0,
+        mode: r.mode || "default",
+        volume: Number(r.volume ?? 0.8),
+        customSoundName: r.custom_sound_name || "",
+        customSoundData: rawAudio.length <= MAX_AUDIO_DATA_URL_LEN ? rawAudio : ""
+      });
+    }
+    giftSoundRulesCacheByUser.set(uid, map);
+  }
+
+  if (cleanId && map.has(normalizeGiftNameKey(cleanId))) {
+    return map.get(normalizeGiftNameKey(cleanId));
+  }
+  if (cleanName && map.has(cleanName)) {
+    return map.get(cleanName);
+  }
+  return null;
+}
+
+function normalizeGiftDelta(userId, eventData = {}) {
+  const now = Date.now();
+  const dedupStore = getUserMap(recentGiftDedupByUser, userId);
+  for (const [k, exp] of dedupStore.entries()) {
+    if (exp <= now) dedupStore.delete(k);
+  }
+
+  const userKey = String(eventData.uniqueId || eventData.nickname || "viewer").trim().toLowerCase();
+  const giftId = normalizeGiftId(eventData.giftId ?? eventData.id ?? "gift");
+  const repeatCount = Math.max(1, Number(eventData.repeatCount ?? eventData.repeat_count ?? 1) || 1);
+  const unitCoins = Math.max(0, Number(eventData.coins ?? eventData.diamondCount ?? 0) || 0);
+  const explicitTotal = Number(eventData.totalDiamondCount ?? eventData.total_diamond_count ?? 0);
+  const currentTotalCoins = explicitTotal > 0 ? explicitTotal : unitCoins * repeatCount;
+
+  const isStreakable = Number(eventData.giftType) === 1 || eventData.repeatEnd !== undefined;
+  const isStreakFinished = eventData.repeatEnd === 1 || eventData.repeatEnd === true;
+
+  let deltaCoins = currentTotalCoins;
+  let deltaRepeat = repeatCount;
+
+  if (isStreakable) {
+    const totals = getUserMap(streakTotalsByUser, userId);
+    const repeats = getUserMap(streakRepeatsByUser, userId);
+    const groupKey = String(eventData.groupId || eventData.repeatId || "default");
+    const streakKey = `${userKey}_${giftId}_${groupKey}`;
+
+    const prevCoins = totals.get(streakKey) || 0;
+    const prevRepeat = repeats.get(streakKey) || 0;
+
+    deltaCoins = currentTotalCoins >= prevCoins ? currentTotalCoins - prevCoins : currentTotalCoins;
+    totals.set(streakKey, currentTotalCoins);
+
+    deltaRepeat = repeatCount >= prevRepeat ? Math.max(1, repeatCount - prevRepeat) : repeatCount;
+    repeats.set(streakKey, repeatCount);
+
+    if (isStreakFinished) {
+      setTimeout(() => {
+        totals.delete(streakKey);
+        repeats.delete(streakKey);
+      }, 8000);
+    }
+  } else {
+    const nonStreakKey = `gift:${userKey}:${giftId}:${currentTotalCoins}:${repeatCount}`;
+    if (dedupStore.has(nonStreakKey)) return null;
+    dedupStore.set(nonStreakKey, now + 2000);
+  }
+
+  const eventId = String(eventData.eventId || eventData.msgId || eventData.streakId || "").trim();
+  if (eventId) {
+    const idKey = `id:${eventId}`;
+    if (dedupStore.has(idKey)) return null;
+    dedupStore.set(idKey, now + 4000);
+  }
+
+  if (deltaCoins <= 0 && unitCoins > 0) return null;
+
+  const sigKey = `ev:${userKey}:${giftId}:${deltaCoins}:${deltaRepeat}`;
+  if (dedupStore.has(sigKey)) return null;
+  dedupStore.set(sigKey, now + 1500);
+
+  return {
+    coins: deltaCoins > 0 ? deltaCoins : unitCoins * deltaRepeat,
+    repeatCount: deltaRepeat
+  };
 }
 
 function getOverlayKeyForUser(user) {
@@ -148,10 +333,17 @@ function getOrCreateConnector(user) {
 
   const connector = createTikTokConnector({
     eulerApiKey,
-    topLimit: 5,
+    topLimit: 20,
     broadcast: (payload) => {
-      broadcastToUser(userId, payload);
-      broadcastToOverlayKey(getOverlayKeyForUser(user), payload);
+      if (payload?.type === "tiktokStatus") {
+        console.log(`[TikTok:${userId}] ${payload.status}: ${payload.message}`);
+      } else if (payload?.type === "gift" && payload?.giftEvent) {
+        const g = payload.giftEvent;
+        console.log(`[TikTok:${userId}] GIFT ${g.nickname}: ${g.giftName} x${g.repeatCount} (${g.coins} coins)`);
+      } else if (payload?.type === "state") {
+        console.log(`[TikTok:${userId}] LIKE total=${payload.totalLikeCount}, top=${payload.topLikers?.length || 0}`);
+      }
+      broadcastToUserAndKey(userId, getOverlayKeyForUser(user), payload);
     },
     onKnownGift: async (gift) => {
       if (!gift?.id && !gift?.name) return;
@@ -169,17 +361,52 @@ function getOrCreateConnector(user) {
           { onConflict: "user_id,id" }
         );
       cacheKnownGiftImage(userId, { ...gift, id: giftId });
-      broadcastToUser(userId, { type: "knownGift", giftEvent: gift });
-      broadcastToOverlayKey(getOverlayKeyForUser(user), { type: "knownGift", giftEvent: gift });
+      broadcastToUserAndKey(userId, getOverlayKeyForUser(user), { type: "knownGift", giftEvent: gift });
     },
     onAlertEvent: async (eventData) => {
-      let enriched = eventData;
-      if (eventData?.type === "gift") {
+      let enriched = {
+        id: eventData?.id || `${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+        ...eventData,
+        timestamp: eventData?.timestamp || Date.now()
+      };
+
+      const kind = String(eventData?.eventType || eventData?.type || "").toLowerCase();
+      if (kind === "gift") {
+        const normalized = normalizeGiftDelta(user.id, eventData);
+        if (!normalized) return;
+
         const giftImage = await resolveGiftImage(user.id, eventData);
-        enriched = { ...eventData, giftImage };
+        const matchedRule = await resolveGiftSoundRuleForUser(
+          user.id,
+          eventData?.giftId ?? eventData?.id,
+          eventData?.giftName ?? eventData?.name
+        );
+
+        enriched = {
+          ...enriched,
+          eventType: "gift",
+          giftImage,
+          image: giftImage,
+          coins: normalized.coins,
+          repeatCount: normalized.repeatCount,
+          hasSavedRule: Boolean(matchedRule),
+          soundOverride: matchedRule
+            ? {
+                ruleKey: matchedRule.giftId,
+                soundEnabled: matchedRule.enabled !== false,
+                soundMode: matchedRule.mode,
+                soundVolume: matchedRule.volume,
+                customSoundData: matchedRule.customSoundData || "",
+                customSoundName: matchedRule.customSoundName || ""
+              }
+            : null
+        };
       }
-      broadcastToUser(userId, { type: "alertEvent", eventData: enriched });
-      broadcastToOverlayKey(getOverlayKeyForUser(user), { type: "alertEvent", eventData: enriched });
+
+      broadcastToUserAndKey(userId, getOverlayKeyForUser(user), {
+        type: "alertEvent",
+        eventData: enriched
+      });
     }
   });
 
@@ -197,7 +424,7 @@ wss.on("connection", async (ws, req) => {
   if (key) {
     const { data: owner } = await supabase
       .from("users")
-      .select("id, overlay_key")
+      .select("id, overlay_key, tiktok_username")
       .eq("overlay_key", key)
       .maybeSingle();
 
@@ -208,8 +435,25 @@ wss.on("connection", async (ws, req) => {
       addSocketToMap(clientsByUser, boundUserId, ws);
       addSocketToMap(clientsByKey, boundOverlayKey, ws);
 
+      const { data: settingsRow } = await supabase
+        .from("overlay_settings")
+        .select("like_config, gift_config, alert_config, timer_config, accent_color, updated_at")
+        .eq("user_id", owner.id)
+        .maybeSingle();
+
+      if (ws.readyState === 1) {
+        ws.send(
+          JSON.stringify({
+            type: "settingsUpdated",
+            ...buildSettingsResponse(owner, settingsRow)
+          })
+        );
+        const timerCfg = settingsRow?.timer_config || {};
+        ws.send(JSON.stringify(buildTimerSyncPayload(owner.id, timerCfg)));
+      }
+
       const connector = connectorsByUser.get(boundUserId);
-      if (connector) {
+      if (connector && ws.readyState === 1) {
         ws.send(JSON.stringify({ type: "tiktokStatus", ...connector.getStatus() }));
         ws.send(JSON.stringify(connector.getBlockStatusPayload()));
         ws.send(
@@ -241,6 +485,118 @@ wss.on("connection", async (ws, req) => {
 
 // Auth & Settings routes
 app.use("/api/settings", settingsRouter);
+
+// Timer runtime sync endpoint
+app.post("/api/timer/sync", requireAuth, async (req, res) => {
+  const userId = String(req.user.id);
+  const body = req.body && typeof req.body === "object" ? req.body : {};
+  const running = Boolean(body.running);
+  const seconds = Math.max(0, Math.floor(Number(body.remainingSeconds ?? body.seconds ?? 0) || 0));
+  const rawEndAt = Number(body.endAt);
+  const now = Date.now();
+  const endAt =
+    running && Number.isFinite(rawEndAt) && rawEndAt > 0
+      ? rawEndAt
+      : running
+        ? now + seconds * 1000
+        : null;
+
+  const runtime = {
+    running,
+    remainingSeconds: seconds,
+    endAt,
+    updatedAt: now
+  };
+  timerRuntimeByUser.set(userId, runtime);
+
+  const payload = {
+    type: "timerSync",
+    timer: {
+      ...body,
+      running,
+      remainingSeconds: seconds,
+      endAt,
+      syncedAt: now
+    }
+  };
+
+  broadcastToUserAndKey(userId, getOverlayKeyForUser(req.user), payload);
+  return res.json({ ok: true, timer: payload.timer });
+});
+
+app.locals.broadcastSettingsUpdated = (user, row, options = {}) => {
+  const previousKey = String(options?.previousOverlayKey || "").trim();
+  const overlayKey = getOverlayKeyForUser(user);
+  if (previousKey && overlayKey && previousKey !== overlayKey) {
+    closeSocketsForKey(previousKey);
+  }
+
+  const normalizedUser = {
+    ...user,
+    overlay_key: overlayKey || user?.overlay_key || ""
+  };
+  const payload = {
+    type: "settingsUpdated",
+    ...buildSettingsResponse(normalizedUser, row)
+  };
+  broadcastToUserAndKey(user.id, overlayKey, payload);
+};
+
+// Public gifts endpoint
+app.get("/api/gifts/public", async (req, res) => {
+  try {
+    const key = String(req.query.key || "").trim();
+    if (!key) return res.status(400).json({ error: "Missing overlay key" });
+
+    const { data: user, error: userErr } = await supabase
+      .from("users")
+      .select("id")
+      .eq("overlay_key", key)
+      .maybeSingle();
+
+    if (userErr) return res.status(500).json({ error: userErr.message });
+    if (!user) return res.status(404).json({ error: "Overlay key not found" });
+
+    const { data: gifts, error: giftsError } = await supabase
+      .from("known_gifts")
+      .select("id, name, coins, image")
+      .eq("user_id", user.id)
+      .order("coins", { ascending: true })
+      .order("name", { ascending: true });
+
+    if (giftsError) return res.status(500).json({ error: giftsError.message });
+
+    const { data: rulesRows, error: rulesError } = await supabase
+      .from("gift_sound_rules")
+      .select("gift_id, enabled, mode, volume, custom_sound_name, custom_sound_data")
+      .eq("user_id", user.id);
+
+    if (rulesError) return res.status(500).json({ error: rulesError.message });
+
+    const giftMap = new Map((gifts || []).map((g) => [String(g.id), g]));
+    const giftSoundRules = {};
+
+    for (const r of rulesRows || []) {
+      const giftId = String(r.gift_id);
+      const gift = giftMap.get(giftId);
+      giftSoundRules[giftId] = {
+        giftId,
+        giftName: gift?.name || giftId,
+        image: gift?.image || null,
+        enabled: Number(r.enabled) !== 0,
+        mode: r.mode || "default",
+        volume: Number(r.volume ?? 0.8),
+        customSoundName: r.custom_sound_name || null,
+        customSoundData: r.custom_sound_data || null
+      };
+    }
+
+    res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate");
+    return res.json({ knownGifts: gifts || [], giftSoundRules });
+  } catch (err) {
+    return res.status(500).json({ error: err.message || "Failed to load public gifts" });
+  }
+});
 
 function sanitizeUser(u) {
   return {
@@ -505,41 +861,75 @@ app.post("/api/gifts/import", requireAuth, async (req, res) => {
         ? req.body.giftSoundRules
         : {};
 
-    const giftRows = knownGifts
-      .filter((g) => g && (g.id !== undefined || g.name))
-      .map((g) => ({
+    const giftMap = new Map();
+    for (const g of knownGifts) {
+      if (!g || (g.id === undefined && !g.name)) continue;
+      const id = String(g.id ?? g.name).trim();
+      if (!id) continue;
+      giftMap.set(id, {
         user_id: userId,
-        id: String(g.id ?? g.name),
-        name: String(g.name ?? g.id ?? ""),
-        coins: Number(g.coins ?? 0),
+        id,
+        name: String(g.name ?? id).trim(),
+        coins: Number(g.coins ?? 0) || 0,
         image: g.image || null
-      }));
+      });
+    }
+    const giftRows = Array.from(giftMap.values());
+
+    const ruleMap = new Map();
+    for (const [key, r] of Object.entries(rules)) {
+      if (!r || typeof r !== "object") continue;
+      const giftId = String(r.giftId ?? key).trim();
+      if (!giftId) continue;
+
+      const mode = String(r.mode || "default");
+      const rawAudio = typeof r.customSoundData === "string" ? r.customSoundData.trim() : "";
+      if (rawAudio.length > MAX_AUDIO_DATA_URL_LEN) {
+        return res.status(400).json({ error: `ไฟล์เสียงของ ${giftId} ใหญ่เกินกำหนด` });
+      }
+      if (mode === "custom" && !rawAudio) {
+        return res.status(400).json({ error: `โหมด custom ของ ${giftId} ต้องมีไฟล์เสียง` });
+      }
+
+      const volRaw = Number(r.volume ?? 0.8);
+      const volume = Number.isFinite(volRaw)
+        ? (volRaw > 1 ? Math.max(0, Math.min(1, volRaw / 100)) : Math.max(0, Math.min(1, volRaw)))
+        : 0.8;
+
+      ruleMap.set(giftId, {
+        user_id: userId,
+        gift_id: giftId,
+        enabled: r.enabled === false ? 0 : 1,
+        mode,
+        volume,
+        custom_sound_name: mode === "custom" ? (r.customSoundName || null) : null,
+        custom_sound_data: mode === "custom" ? rawAudio : null
+      });
+    }
+    const ruleRows = Array.from(ruleMap.values());
+
+    const chunkSize = 200;
 
     if (giftRows.length) {
-      const { error: giftError } = await supabase
-        .from("known_gifts")
-        .upsert(giftRows, { onConflict: "user_id,id" });
-      if (giftError) return res.status(500).json({ error: giftError.message });
+      for (let i = 0; i < giftRows.length; i += chunkSize) {
+        const batch = giftRows.slice(i, i + chunkSize);
+        const { error: giftError } = await supabase
+          .from("known_gifts")
+          .upsert(batch, { onConflict: "user_id,id" });
+        if (giftError) return res.status(500).json({ error: giftError.message });
+      }
       giftImageCacheByUser.delete(String(userId));
     }
 
-    const ruleRows = Object.entries(rules)
-      .filter(([, r]) => r && typeof r === "object")
-      .map(([key, r]) => ({
-        user_id: userId,
-        gift_id: String(r.giftId ?? key),
-        enabled: r.enabled === false ? 0 : 1,
-        mode: String(r.mode || "default"),
-        volume: Number(r.volume ?? 0.8),
-        custom_sound_name: r.customSoundName || null,
-        custom_sound_data: r.customSoundData || null
-      }));
-
     if (ruleRows.length) {
-      const { error: ruleError } = await supabase
-        .from("gift_sound_rules")
-        .upsert(ruleRows, { onConflict: "user_id,gift_id" });
-      if (ruleError) return res.status(500).json({ error: ruleError.message });
+      for (let i = 0; i < ruleRows.length; i += chunkSize) {
+        const batch = ruleRows.slice(i, i + chunkSize);
+        const { error: ruleError } = await supabase
+          .from("gift_sound_rules")
+          .upsert(batch, { onConflict: "user_id,gift_id" });
+        if (ruleError) return res.status(500).json({ error: ruleError.message });
+      }
+      giftSoundRulesCacheByUser.delete(String(userId));
     }
 
     return res.json({
@@ -549,6 +939,25 @@ app.post("/api/gifts/import", requireAuth, async (req, res) => {
     });
   } catch (err) {
     return res.status(500).json({ error: err.message || "Import failed" });
+  }
+});
+
+app.delete("/api/gifts/rules/:giftId", requireAuth, async (req, res) => {
+  try {
+    const giftId = String(req.params.giftId || "").trim();
+    if (!giftId) return res.status(400).json({ error: "Missing giftId" });
+
+    const { error } = await supabase
+      .from("gift_sound_rules")
+      .delete()
+      .eq("user_id", req.user.id)
+      .eq("gift_id", giftId);
+
+    if (error) return res.status(500).json({ error: error.message });
+    giftSoundRulesCacheByUser.delete(String(req.user.id));
+    return res.json({ ok: true });
+  } catch (err) {
+    return res.status(500).json({ error: err.message || "Delete rule failed" });
   }
 });
 

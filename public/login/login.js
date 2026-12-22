@@ -9,6 +9,7 @@ const tiktokGroup = document.getElementById("tiktokGroup");
 const tiktokInput = document.getElementById("tiktok");
 const submitBtn = document.getElementById("submitBtn");
 const messageEl = document.getElementById("message");
+const loginCard = document.getElementById("loginCard");
 
 const fieldEls = {
   username: {
@@ -30,6 +31,27 @@ const fieldEls = {
 };
 
 let mode = "login"; // "login" | "register"
+let isSubmitting = false;
+
+function setMessage(text = "", type = "error") {
+  messageEl.textContent = text;
+  messageEl.classList.remove("info", "success");
+  if (text && type !== "error") {
+    messageEl.classList.add(type);
+  }
+}
+
+function setSubmitting(next) {
+  isSubmitting = next;
+  submitBtn.disabled = next;
+  tabLogin.disabled = next;
+  tabRegister.disabled = next;
+  if (next) {
+    submitBtn.textContent = mode === "register" ? "กำลังสมัครสมาชิก..." : "กำลังเข้าสู่ระบบ...";
+  } else {
+    submitBtn.textContent = mode === "register" ? "สมัครสมาชิก" : "เข้าสู่ระบบ";
+  }
+}
 
 function setFieldError(fieldName, msg = "") {
   const pair = fieldEls[fieldName];
@@ -56,10 +78,13 @@ function resetPasswordVisibility() {
 }
 
 function setMode(nextMode) {
+  if (isSubmitting) return;
   mode = nextMode;
   const isRegister = mode === "register";
   tabLogin.classList.toggle("active", !isRegister);
   tabRegister.classList.toggle("active", isRegister);
+  tabLogin.setAttribute("aria-selected", String(!isRegister));
+  tabRegister.setAttribute("aria-selected", String(isRegister));
 
   passwordInput.autocomplete = isRegister ? "new-password" : "current-password";
   confirmPasswordGroup.classList.toggle("hidden", !isRegister);
@@ -69,7 +94,7 @@ function setMode(nextMode) {
   submitBtn.textContent = isRegister ? "สมัครสมาชิก" : "เข้าสู่ระบบ";
   clearAllFieldErrors();
   resetPasswordVisibility();
-  messageEl.textContent = "";
+  setMessage("");
 }
 
 document.querySelectorAll(".toggle-pw").forEach((btn) => {
@@ -88,7 +113,7 @@ document.querySelectorAll(".toggle-pw").forEach((btn) => {
 Object.entries(fieldEls).forEach(([key, pair]) => {
   pair.input.addEventListener("input", () => {
     setFieldError(key, "");
-    messageEl.textContent = "";
+    setMessage("");
   });
 });
 
@@ -155,32 +180,42 @@ function applyServerFieldError(errorText = "") {
 
 function finishAuth(data) {
   localStorage.setItem("token", data.token);
+  setMessage("เข้าสู่ระบบสำเร็จ กำลังพาไปหน้า Admin...", "success");
   window.location.href = "/admin/admin.html";
 }
 
 async function submitAuth(url, payload) {
-  messageEl.textContent = "กำลังดำเนินการ...";
-  const res = await fetch(url, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(payload)
-  });
-  const data = await res.json();
-  if (!res.ok) {
-    const msg = data.error || "ทำรายการไม่สำเร็จ";
-    if (!applyServerFieldError(msg)) {
-      messageEl.textContent = msg;
-    } else {
-      messageEl.textContent = "";
+  if (isSubmitting) return;
+  setSubmitting(true);
+  setMessage("กำลังดำเนินการ...", "info");
+
+  try {
+    const res = await fetch(url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload)
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      const msg = data.error || "ทำรายการไม่สำเร็จ";
+      if (!applyServerFieldError(msg)) {
+        setMessage(msg, "error");
+      } else {
+        setMessage("");
+      }
+      setSubmitting(false);
+      return;
     }
-    return;
+    finishAuth(data);
+  } catch {
+    setMessage("ไม่สามารถเชื่อมต่อเซิร์ฟเวอร์ได้", "error");
+    setSubmitting(false);
   }
-  finishAuth(data);
 }
 
 form.addEventListener("submit", (e) => {
   e.preventDefault();
-  if (!validateForm()) return;
+  if (isSubmitting || !validateForm()) return;
 
   const username = usernameInput.value.trim().toLowerCase();
   const password = passwordInput.value;
@@ -210,10 +245,10 @@ async function initGoogle() {
           submitAuth("/api/auth/google", { credential: response.credential })
       });
       window.google.accounts.id.renderButton(document.getElementById("googleBtn"), {
-        theme: "outline",
+        theme: "filled_black",
         size: "large",
         text: "signin_with",
-        width: 330
+        width: 348
       });
     };
     waitGsi();
@@ -222,13 +257,101 @@ async function initGoogle() {
   }
 }
 
+function initMouseEffect() {
+  const glow = document.getElementById("mouseGlow");
+  if (!glow) return;
+
+  const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const coarsePointer = window.matchMedia("(hover: none), (pointer: coarse)").matches;
+  if (reducedMotion || coarsePointer) return;
+
+  document.body.classList.add("has-mouse-glow");
+
+  let targetX = window.innerWidth * 0.5;
+  let targetY = window.innerHeight * 0.35;
+  let currentX = targetX;
+  let currentY = targetY;
+  let rafId = null;
+
+  const render = () => {
+    currentX += (targetX - currentX) * 0.14;
+    currentY += (targetY - currentY) * 0.14;
+
+    glow.style.setProperty("--mx", `${currentX.toFixed(1)}px`);
+    glow.style.setProperty("--my", `${currentY.toFixed(1)}px`);
+
+    if (Math.abs(targetX - currentX) > 0.4 || Math.abs(targetY - currentY) > 0.4) {
+      rafId = requestAnimationFrame(render);
+    } else {
+      rafId = null;
+    }
+  };
+
+  const scheduleRender = () => {
+    if (!rafId) rafId = requestAnimationFrame(render);
+  };
+
+  window.addEventListener(
+    "pointermove",
+    (e) => {
+      if (e.pointerType && e.pointerType !== "mouse") return;
+      targetX = e.clientX;
+      targetY = e.clientY;
+      glow.classList.add("is-active");
+      scheduleRender();
+
+      if (loginCard) {
+        const rect = loginCard.getBoundingClientRect();
+        const insideX = e.clientX - rect.left;
+        const insideY = e.clientY - rect.top;
+        if (
+          insideX >= -60 &&
+          insideX <= rect.width + 60 &&
+          insideY >= -60 &&
+          insideY <= rect.height + 60
+        ) {
+          const px = Math.max(0, Math.min(1, insideX / rect.width));
+          const py = Math.max(0, Math.min(1, insideY / rect.height));
+          const ry = ((px - 0.5) * 6).toFixed(2);
+          const rx = ((0.5 - py) * 6).toFixed(2);
+          loginCard.style.setProperty("--card-mx", `${(px * 100).toFixed(1)}%`);
+          loginCard.style.setProperty("--card-my", `${(py * 100).toFixed(1)}%`);
+          loginCard.style.setProperty("--rx", `${rx}deg`);
+          loginCard.style.setProperty("--ry", `${ry}deg`);
+        } else {
+          loginCard.style.setProperty("--rx", "0deg");
+          loginCard.style.setProperty("--ry", "0deg");
+        }
+      }
+    },
+    { passive: true }
+  );
+
+  const resetTilt = () => {
+    glow.classList.remove("is-active");
+    if (loginCard) {
+      loginCard.style.setProperty("--rx", "0deg");
+      loginCard.style.setProperty("--ry", "0deg");
+    }
+  };
+
+  document.addEventListener("pointerleave", resetTilt);
+  window.addEventListener("blur", resetTilt);
+}
+
 (async () => {
+  initMouseEffect();
+
   const token = localStorage.getItem("token");
   if (token) {
-    const res = await fetch("/api/me", { headers: { Authorization: `Bearer ${token}` } });
-    if (res.ok) {
-      window.location.href = "/admin/admin.html";
-      return;
+    try {
+      const res = await fetch("/api/me", { headers: { Authorization: `Bearer ${token}` } });
+      if (res.ok) {
+        window.location.href = "/admin/admin.html";
+        return;
+      }
+    } catch {
+      // ปล่อยให้เข้าหน้า login ต่อได้ถ้าเช็ก /api/me ไม่ผ่าน
     }
     localStorage.removeItem("token");
   }

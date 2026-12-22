@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="th">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Overlay ตัวนับเวลา - TikTok Live</title>
+  <link rel="stylesheet"
+    href="https://fonts.googleapis.com/css2?family=Kanit:wght@400;500;600;700&family=Itim&family=Prompt:wght@400;500;600;700&family=Sarabun:wght@400;500;600;700&family=Mali:wght@400;600;700&family=Sriracha&family=Pattaya&family=Noto+Sans+Thai:wght@400;600;700&family=Chakra+Petch:wght@500;600;700&display=swap" />
+  <link rel="stylesheet" href="./overlay-timer.css" />
+</head>
+
+<body class="overlay-body">
+  <main id="timerStage" class="timer-stage" aria-live="polite">
+    <section id="timerCard" class="timer-card shape-card theme-sakura size-large">
+      <div id="timerTop" class="timer-top">พักแป๊บนึงน้าา ~</div>
+      <div id="timerDisplay" class="timer-display">00:10:00</div>
+      <div id="timerSub" class="timer-sub" hidden>หมดเวลาแล้วน้าา!</div>
+    </section>
+
+    <div id="timerStickerLayer" class="timer-sticker-layer" aria-hidden="true"></div>
+  </main>
+
+  <script src="./overlay-timer.js"></script>
+</body>
+
+</html>

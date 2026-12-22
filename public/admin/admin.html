@@ -11,6 +11,7 @@
 </head>
 
 <body>
+  <div class="admin-mouse-glow" id="adminMouseGlow" aria-hidden="true"></div>
   <div class="app-shell">
     <header class="topbar card">
       <div class="brand-group">
@@ -141,6 +142,10 @@
                 <span>สีพื้นหลังการ์ด</span>
                 <input id="colorCardBg" type="color" value="#17141c" />
               </label>
+              <label class="color-field">
+                <span>สีหัวข้อตาราง</span>
+                <input id="colorTitle" type="color" value="#ffffff" />
+              </label>
             </div>
 
             <label class="inline-check border-toggle-row">
@@ -261,6 +266,7 @@
             <div>
               <label for="alertDuration">ระยะเวลาแสดงผล (วินาที)</label>
               <input id="alertDuration" type="number" min="1" max="30" value="4" />
+              <small id="alertDurationHint" class="hint"></small>
             </div>
             <div>
               <label for="alertFont">ฟอนต์การ์ดแจ้งเตือน</label>
@@ -275,6 +281,29 @@
                 <option value="Noto Sans Thai">Noto Sans Thai</option>
                 <option value="Chakra Petch">Chakra Petch</option>
                 <option value="system-ui">System</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="form-grid-2">
+            <div>
+              <label for="alertAnimIn">อนิเมชันตอนขึ้น</label>
+              <select id="alertAnimIn">
+                <option value="slide-up">Slide Up (เลื่อนขึ้น)</option>
+                <option value="slide-down">Slide Down (เลื่อนลง)</option>
+                <option value="pop" selected>Pop (เด้งขึ้น)</option>
+                <option value="fade">Fade (ค่อยๆ โผล่)</option>
+                <option value="flip">Flip (พลิกขึ้น)</option>
+              </select>
+            </div>
+            <div>
+              <label for="alertAnimOut">อนิเมชันตอนลง</label>
+              <select id="alertAnimOut">
+                <option value="slide-down" selected>Slide Down (เลื่อนลง)</option>
+                <option value="slide-up">Slide Up (เลื่อนขึ้น)</option>
+                <option value="shrink">Shrink (หดหาย)</option>
+                <option value="fade">Fade (ค่อยๆ จาง)</option>
+                <option value="flip">Flip (พลิกออก)</option>
               </select>
             </div>
           </div>
@@ -323,9 +352,11 @@
               <div>
                 <label for="alertSoundMode">โหมด/ไฟล์เสียง</label>
                 <select id="alertSoundMode">
-                  <option value="default">Chime (default)</option>
-                  <option value="fanfare">Fanfare</option>
-                  <option value="arcade">Arcade</option>
+                  <option value="default">กระดิ่งใส (Chime)</option>
+                  <option value="fanfare">แตรฉลอง (Fanfare)</option>
+                  <option value="arcade">เกม 8-bit (Arcade)</option>
+                  <option value="coin">เหรียญเด้ง (Coin)</option>
+                  <option value="sparkle">ระยิบระยับ (Sparkle)</option>
                   <option value="custom">ไฟล์เสียงกำหนดเอง</option>
                 </select>
               </div>
@@ -345,6 +376,7 @@
           <div class="btn-row">
             <button type="button" id="saveAlertBtn" class="btn accent">บันทึกการตั้งค่าแจ้งเตือน</button>
             <button type="button" id="testAlertBtn" class="btn ghost">ทดสอบแจ้งเตือน</button>
+            <button type="button" class="btn ghost" id="testRepeatGiftBtn" hidden>ทดสอบของขวัญซ้ำกัน (x4)</button>
             <span id="alertStatus" class="status-text" role="status"></span>
           </div>
         </section>
@@ -362,8 +394,8 @@
             <div class="checkerboard compact alert-preview-stage">
               <div id="alertPreviewCard" class="alert-preview-card is-idle">
                 <div class="alert-avatar-wrap">
-                  <img id="alertPreviewAvatar" alt="" hidden />
-                  <span id="alertPreviewAvatarFallback">T</span>
+                  <img id="alertPreviewAvatar" class="alert-avatar" alt="" hidden />
+                  <span id="alertPreviewAvatarFallback" class="alert-avatar-fallback">T</span>
                 </div>
                 <div class="alert-content">
                   <div id="alertPreviewTag" class="alert-tag"></div>
@@ -444,7 +476,7 @@
 
           <div class="card timer-card">
             <div class="card-head">
-              <h3>🎨 รูปแบบ ธีม และฟอนต์ตัวจับเวลา</h3>
+              <h3>🎨 รูปแบบ ขอบ พื้นหลัง และฟอนต์ตัวจับเวลา</h3>
             </div>
 
             <div class="timer-inputs-2col">
@@ -454,26 +486,6 @@
                   <option value="shape-card">การ์ดมน</option>
                   <option value="shape-pill">แคปซูล (Pill)</option>
                   <option value="shape-square">เหลี่ยมมินิมอล</option>
-                </select>
-              </label>
-              <label class="field">
-                <span>ธีมสี</span>
-                <select id="timerTheme">
-                  <option value="theme-sakura">Sakura Pink</option>
-                  <option value="theme-dark">Dark Minimal</option>
-                  <option value="theme-pastel">Pastel Sky</option>
-                  <option value="theme-gold">Luxury Gold</option>
-                </select>
-              </label>
-            </div>
-
-            <div class="timer-inputs-2col">
-              <label class="field">
-                <span>ขนาดตัวจับเวลา</span>
-                <select id="timerSize">
-                  <option value="size-small">เล็ก</option>
-                  <option value="size-medium">กลาง</option>
-                  <option value="size-large" selected>ใหญ่</option>
                 </select>
               </label>
               <label class="field">
@@ -495,8 +507,12 @@
 
             <div class="timer-inputs-2col">
               <label class="field">
-                <span>สเกลข้อความรอง (<span id="timerSmallScaleVal">100</span>%)</span>
-                <input type="range" id="timerSmallScale" min="70" max="160" value="100" />
+                <span>ขนาดตัวจับเวลา</span>
+                <select id="timerSize">
+                  <option value="size-small">เล็ก</option>
+                  <option value="size-medium">กลาง</option>
+                  <option value="size-large" selected>ใหญ่</option>
+                </select>
               </label>
               <label class="field">
                 <span>ความทึบพื้นหลัง (<span id="timerBgOpacityVal">88</span>%)</span>
@@ -504,15 +520,56 @@
               </label>
             </div>
 
-            <label class="timer-color-row">
-              <span>สีตัวอักษรหลัก</span>
-              <input type="color" id="timerTextColor" value="#ffffff" />
+            <div class="timer-inputs-2col">
+              <label class="field">
+                <span>สเกลข้อความรอง (<span id="timerSmallScaleVal">100</span>%)</span>
+                <input type="range" id="timerSmallScale" min="70" max="160" value="100" />
+              </label>
+              <label class="field">
+                <span>ขนาดตัวเลข (<span id="timerDigitScaleVal">100</span>%)</span>
+                <input id="timerDigitScale" type="range" min="60" max="180" step="5" value="100" />
+              </label>
+            </div>
+
+            <div class="section-subtitle">ปรับแต่งสีและพื้นหลัง</div>
+            <div class="color-grid" style="margin-bottom: 12px;">
+              <label class="color-field">
+                <span>สีตัวอักษรหลัก</span>
+                <input type="color" id="timerTextColor" value="#ffffff" />
+              </label>
+              <label class="color-field">
+                <span>สีพื้นหลังการ์ด</span>
+                <input type="color" id="timerBgColor" value="#ec4899" />
+              </label>
+              <label class="color-field">
+                <span>สีเส้นขอบกรอบ</span>
+                <input type="color" id="timerBorderColor" value="#fbcfe8" />
+              </label>
+            </div>
+
+            <label class="inline-check border-toggle-row">
+              <input type="checkbox" id="timerShowBorder" checked />
+              <span>แสดงขอบกรอบตัวจับเวลา</span>
             </label>
 
             <div class="timer-save-row">
               <button type="button" id="saveTimerBtn" class="btn accent">บันทึกการตั้งค่าตัวจับเวลา</button>
               <span id="timerStatus" class="status-text"></span>
             </div>
+          </div>
+
+          <div class="card timer-card" id="timerDecorCard">
+            <div class="card-head-row">
+              <h3>รูปตกแต่งบนตัวจับเวลา (PNG / GIF)</h3>
+              <div class="btn-row">
+                <button type="button" id="addTimerStickerBtn" class="btn accent sm">+ เพิ่มรูปตกแต่ง</button>
+                <button type="button" id="clearTimerStickersBtn" class="btn danger sm">🗑️ ลบรูปทั้งหมด</button>
+                <input id="timerStickerFileInput" type="file" accept="image/png,image/gif,image/webp" multiple hidden />
+              </div>
+            </div>
+            <ul id="timerStickerList" class="timer-sticker-list">
+              <li class="empty">ยังไม่มีรูปตกแต่งบนตัวจับเวลา</li>
+            </ul>
           </div>
         </div>
 
@@ -521,12 +578,13 @@
             <div class="card-head">
               <h3>👁 ตัวอย่าง Overlay ตัวจับเวลา</h3>
             </div>
-            <div class="timer-checkerboard">
-              <div id="timerPreviewCard" class="timer-preview-card shape-card theme-sakura size-small">
+            <div id="timerCheckerboard" class="timer-checkerboard">
+              <div id="timerPreviewCard" class="timer-preview-card shape-card size-small">
                 <div id="timerPreviewTop" class="timer-preview-top">พักแป๊บนึงน้าา ~</div>
                 <div id="timerDisplay" class="timer-display">00:10:00</div>
                 <div id="timerPreviewSub" class="timer-preview-sub" hidden>หมดเวลาแล้วน้าา!</div>
               </div>
+              <div id="timerStickerLayer" class="timer-sticker-layer"></div>
             </div>
           </div>
         </div>
@@ -573,6 +631,7 @@
                 <option value="chime.mp3">Chime (นุ่มนวล)</option>
                 <option value="arcade.mp3">Arcade 8-bit</option>
                 <option value="fanfare.mp3">Fanfare</option>
+                <option value="custom">เพิ่มเสียงเอง (Custom)</option>
               </select>
             </div>
             <div>
@@ -581,8 +640,15 @@
             </div>
           </div>
 
+          <div id="soundCustomBar" class="sound-custom-bar" hidden>
+            <button type="button" id="soundUploadBtn" class="btn ghost sm">เลือกไฟล์เสียง</button>
+            <input id="soundFileInput" type="file" accept=".mp3,.wav,.ogg,.m4a,audio/*" hidden />
+            <span id="soundFileName" class="hint">ยังไม่ได้เลือกไฟล์</span>
+          </div>
+
           <div class="btn-row">
             <button type="button" id="saveSoundBtn" class="btn accent">บันทึกเสียงของขวัญ</button>
+            <button type="button" id="cancelEditSoundBtn" class="btn ghost" hidden>ยกเลิก</button>
             <button type="button" id="testSoundBtn" class="btn ghost">ทดสอบเสียง</button>
             <span id="soundStatus" class="status-text" role="status"></span>
           </div>
@@ -600,6 +666,81 @@
           </div>
           <ul id="soundList" class="sound-list"></ul>
         </section>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal ยืนยันการลบกฎเสียง -->
+  <div id="deleteSoundModal" class="modal-backdrop" hidden>
+    <div class="modal-card card" role="dialog" aria-modal="true" aria-labelledby="deleteSoundTitle"
+      aria-describedby="deleteSoundMessage">
+      <h3 id="deleteSoundTitle">ยืนยันการลบ</h3>
+      <p id="deleteSoundMessage" class="hint" style="margin: 0; font-size: 14px; color: var(--text);">
+        ต้องการลบกฎเสียงนี้ออกจากฐานข้อมูลใช่ไหม?
+      </p>
+      <div class="btn-row" style="justify-content: flex-end; margin-top: 6px;">
+        <button type="button" id="cancelDeleteSoundBtn" class="btn ghost">ยกเลิก</button>
+        <button type="button" id="confirmDeleteSoundBtn" class="btn danger">ยืนยันลบ</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal แก้ไขเสียงของขวัญ -->
+  <div id="editSoundModal" class="modal-backdrop" hidden>
+    <div class="modal-card card edit-sound-modal" role="dialog" aria-modal="true" aria-labelledby="editSoundTitle">
+      <div class="edit-sound-head">
+        <div class="edit-sound-target">
+          <img id="editSoundThumb" class="edit-sound-thumb" alt="" />
+          <div class="edit-sound-meta">
+            <h3 id="editSoundTitle">แก้ไขเสียงของขวัญ</h3>
+            <div id="editSoundSubtitle" class="edit-sound-subtitle">ID: -</div>
+          </div>
+        </div>
+        <button type="button" id="closeEditSoundModal" class="btn ghost sm icon-btn" aria-label="ปิดหน้าต่าง">✕</button>
+      </div>
+
+      <div class="edit-sound-body">
+        <div class="edit-sound-field">
+          <label for="editSoundMode">เสียง</label>
+          <select id="editSoundMode">
+            <option value="default">Chime (นุ่มนวล)</option>
+            <option value="arcade">Arcade 8-bit</option>
+            <option value="fanfare">Fanfare</option>
+            <option value="coin">Coin</option>
+            <option value="sparkle">Sparkle</option>
+            <option value="custom">ไฟล์เสียงกำหนดเอง (Custom)</option>
+          </select>
+        </div>
+
+        <div class="edit-sound-volume-row">
+          <div class="edit-sound-slider-col">
+            <div class="edit-sound-label-row">
+              <label for="editSoundVolume">ระดับเสียง</label>
+              <span id="editSoundVolumeVal" class="edit-sound-pct">80%</span>
+            </div>
+            <input id="editSoundVolume" type="range" min="0" max="100" value="80" />
+          </div>
+
+          <label class="inline-check edit-sound-toggle">
+            <input id="editSoundEnabled" type="checkbox" checked />
+            <span>เปิดใช้งานเสียง</span>
+          </label>
+        </div>
+
+        <div class="edit-sound-audio-bar">
+          <button type="button" id="editSoundTestBtn" class="btn ghost sm">ทดสอบเสียง</button>
+          <label for="editSoundFile" class="btn ghost sm edit-sound-upload-btn">เลือกไฟล์</label>
+          <input id="editSoundFile" type="file" accept=".mp3,.wav,.ogg,.m4a,audio/*" hidden />
+          <span id="editSoundFileName" class="edit-sound-file-name">ยังไม่ได้เลือกไฟล์</span>
+        </div>
+      </div>
+
+      <div class="edit-sound-footer">
+        <span id="editSoundStatus" class="status-text" role="status"></span>
+        <div class="btn-row">
+          <button type="button" id="cancelEditSoundBtn" class="btn ghost">ยกเลิก</button>
+          <button type="button" id="saveEditSoundBtn" class="btn accent">บันทึกการแก้ไข</button>
+        </div>
       </div>
     </div>
   </div>

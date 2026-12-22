@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="th">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Overlay แจ้งเตือน - TikTok Live</title>
+  <link rel="stylesheet"
+    href="https://fonts.googleapis.com/css2?family=Kanit:wght@400;500;600;700&family=Itim&family=Prompt:wght@400;500;600;700&family=Sarabun:wght@400;500;600;700&family=Mali:wght@400;600;700&family=Sriracha&family=Pattaya&family=Noto+Sans+Thai:wght@400;600;700&family=Chakra+Petch:wght@500;600;700&display=swap" />
+  <link rel="stylesheet" href="./overlay-alert.css" />
+</head>
+
+<body class="overlay-body">
+  <main id="alertStage" class="alert-stage" aria-live="polite">
+    <article id="alertCard" class="alert-card is-hidden" data-type="gift">
+      <div class="alert-avatar-wrap">
+        <img id="alertAvatar" class="alert-avatar" alt="" hidden />
+        <span id="alertAvatarFallback" class="alert-avatar-fallback" hidden>T</span>
+      </div>
+
+      <div class="alert-content">
+        <div id="alertTag" class="alert-tag"></div>
+        <div id="alertUser" class="alert-user"></div>
+        <div class="alert-sub-row">
+          <div id="alertSub" class="alert-sub"></div>
+          <span id="alertCoins" class="alert-coins" hidden></span>
+        </div>
+      </div>
+
+      <img id="alertGiftImg" class="alert-gift-img" alt="" hidden />
+    </article>
+  </main>
+
+  <script src="./overlay-alert.js"></script>
+</body>
+
+</html>

@@ -1,0 +1,208 @@
+:root {
+  --overlay-font: "Kanit", system-ui, sans-serif;
+  --overlay-title: #ffffff;
+  --overlay-number: #fbbf24;
+  --overlay-name: #ffffff;
+  --overlay-accent: #f59e0b;
+  --overlay-bg: rgba(23, 20, 28, 0);
+  --overlay-border: 1px solid rgba(251, 191, 36, 0.45);
+  --overlay-scale: 1;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body.overlay-body {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  background: transparent !important;
+  overflow: hidden;
+  font-family: var(--overlay-font);
+}
+
+.overlay-stage {
+  width: 100%;
+  height: 100%;
+  padding: 20px;
+  display: flex;
+  align-items: flex-start;
+  justify-content: flex-start;
+}
+
+.coin-board {
+  width: 360px;
+  max-width: calc(100vw - 40px);
+  padding: 16px 18px;
+  border-radius: 20px;
+  background: var(--overlay-bg);
+  border: var(--overlay-border);
+  backdrop-filter: blur(10px);
+  transform: scale(var(--overlay-scale));
+  transform-origin: top left;
+  transition: transform 0.2s ease, background 0.2s ease, border-color 0.2s ease;
+}
+
+.coin-board.no-border {
+  border-color: transparent !important;
+}
+
+.coin-title {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  font-size: 20px;
+  font-weight: 700;
+  color: var(--overlay-title, var(--overlay-name));
+  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.55);
+  margin-bottom: 12px;
+}
+
+.coin-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.coin-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 12px;
+  border-radius: 14px;
+  background: rgba(15, 16, 24, 0.56);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  transition: transform 0.22s ease;
+}
+
+.coin-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.coin-rank {
+  min-width: 28px;
+  text-align: center;
+  font-weight: 700;
+  font-size: 14px;
+  color: var(--overlay-accent);
+}
+
+.coin-rank.medal {
+  font-size: 20px;
+  line-height: 1;
+}
+
+.coin-avatar,
+.coin-avatar-fallback {
+  width: 36px;
+  height: 36px;
+  border-radius: 999px;
+  object-fit: cover;
+  flex-shrink: 0;
+  border: 2px solid var(--overlay-accent);
+}
+
+.coin-avatar-fallback {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(251, 191, 36, 0.22);
+  color: #ffffff;
+  font-weight: 700;
+  font-size: 14px;
+}
+
+.coin-name {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--overlay-name);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.6);
+}
+
+.coin-val {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--overlay-number);
+  white-space: nowrap;
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.6);
+}
+
+.coin-empty {
+  padding: 14px;
+  text-align: center;
+  color: rgba(255, 255, 255, 0.72);
+  font-size: 14px;
+}
+
+/* Layout: Capsule */
+.coin-board[data-layout="capsule"] {
+  background: transparent !important;
+  border-color: transparent !important;
+  backdrop-filter: none;
+  padding: 6px 0;
+}
+
+.coin-board[data-layout="capsule"] .coin-row {
+  border-radius: 999px;
+  padding: 6px 14px 6px 8px;
+  background: rgba(18, 16, 26, 0.78);
+  border-color: var(--overlay-accent);
+}
+
+/* Layout: 3 Triangle Wings */
+.coin-board[data-layout="triangle"] {
+  width: 440px;
+  max-width: calc(100vw - 40px);
+}
+
+.coin-board[data-layout="triangle"] .coin-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.coin-board[data-layout="triangle"] .coin-row:first-child {
+  grid-column: 1 / -1;
+  width: min(260px, 100%);
+  justify-self: center;
+  border-color: #fbbf24;
+  box-shadow: 0 0 18px rgba(251, 191, 36, 0.32);
+}
+
+.coin-board[data-layout="triangle"] .coin-row:nth-child(n + 4) {
+  grid-column: 1 / -1;
+}
+
+/* Bump animation */
+.coin-row.is-bump {
+  animation: coinBump 0.65s ease;
+}
+
+@keyframes coinBump {
+  0% {
+    transform: translateX(0) scale(1);
+    box-shadow: 0 0 0 rgba(251, 191, 36, 0);
+  }
+  35% {
+    transform: translateX(5px) scale(1.03);
+    box-shadow: 0 0 18px rgba(251, 191, 36, 0.5);
+  }
+  100% {
+    transform: translateX(0) scale(1);
+    box-shadow: 0 0 0 rgba(251, 191, 36, 0);
+  }
+}

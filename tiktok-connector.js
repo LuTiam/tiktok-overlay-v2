@@ -107,7 +107,7 @@ export function createTikTokConnector({
   broadcast,
   onKnownGift,
   onAlertEvent,
-  topLimit = 5
+  topLimit = 20
 }) {
   let tiktokConnection = null;
   let isConnecting = false;
@@ -274,7 +274,7 @@ export function createTikTokConnector({
     if (lower.includes('sign') || lower.includes('euler')) {
       return { isBlocked: false, blockType: 'euler_api_error', message: 'ตรวจสอบการเชื่อมต่อหรือโควตา Euler Stream API Key', retryAfterSec: 15 };
     }
-    return { isBlocked: false, blockType: 'network_error', message: 'เชื่อมต่อล่าช้า/Timeout', retryAfterSec: 0 };
+    return { isBlocked: false, blockType: 'network_error', message: `เชื่อมต่อไม่สำเร็จ: ${msg.slice(0, 120)}`, retryAfterSec: 0 };
   }
 
   function getBlockStatusPayload() {
@@ -505,7 +505,6 @@ export function createTikTokConnector({
           timestamp: Date.now()
         };
         onAlertEvent?.(eventData);
-        broadcast({ type: 'alertEvent', eventData });
       });
     }
 
@@ -581,7 +580,7 @@ export function createTikTokConnector({
       onAlertEvent?.(giftEvent);
 
       broadcast({ type: 'knownGift', giftEvent: giftItem });
-      broadcast({ type: 'gift', topGifters: getTopGifters(), giftEvent });
+      broadcast({ type: 'giftLeaderboard', topGifters: getTopGifters() });
     });
 
     tiktokConnection.on(WebcastEvent.LIKE, (data) => {
@@ -602,7 +601,12 @@ export function createTikTokConnector({
       scheduleLikeBroadcast();
     });
 
+    tiktokConnection.on(ControlEvent.ERROR, (err) => {
+      console.error(`[TikTok:${cleanInput}] ControlEvent.ERROR:`, err?.message || err);
+    });
+
     tiktokConnection.on(ControlEvent.DISCONNECTED, () => {
+      console.warn(`[TikTok:${cleanInput}] Disconnected`);
       isConnecting = false;
       cleanupConnection();
       if (!disconnectedAt) disconnectedAt = Date.now();
@@ -615,7 +619,7 @@ export function createTikTokConnector({
       const connectPromise = tiktokConnection.connect();
       timeoutHandle = setTimeout(() => {
         try { tiktokConnection?.disconnect?.(); } catch (_) {}
-      }, 8000);
+      }, 15000);
 
       const state = await connectPromise;
       clearTimeout(timeoutHandle);
@@ -635,6 +639,7 @@ export function createTikTokConnector({
       broadcast({ type: 'giftLeaderboard', topGifters: getTopGifters() });
     } catch (err) {
       if (timeoutHandle) clearTimeout(timeoutHandle);
+      console.error(`[TikTok:${cleanInput}] Connect failed:`, err?.message || err, err?.response?.data || '');
       cleanupConnection();
       const diag = classifyTikTokError(err);
       Object.assign(blockMonitor, {
