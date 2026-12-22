@@ -283,23 +283,17 @@ function probeAudioDurationMs(dataUrl) {
   });
 }
 
-function isDuplicateAlert(ev = {}, mappedType = "follow", user = "", giftName = "", repeatCount = 1, unitCoins = 0) {
+function isDuplicateAlert(ev = {}, mappedType = "follow") {
   const now = Date.now();
   for (const [k, exp] of state.dedupMap.entries()) {
     if (exp <= now) state.dedupMap.delete(k);
   }
 
-  const rawId = String(ev?.id || ev?.eventId || ev?.msgId || "").trim();
+  const rawId = String(ev?.id || "").trim();
   if (rawId) {
     const idKey = `id:${mappedType}:${rawId}`;
     if (state.dedupMap.has(idKey)) return true;
     state.dedupMap.set(idKey, now + 4000);
-  }
-
-  if (mappedType === "gift") {
-    const sigKey = `gift:${String(user).trim().toLowerCase()}|${String(giftName).trim().toLowerCase()}|${repeatCount}|${unitCoins}`;
-    if (state.dedupMap.has(sigKey)) return true;
-    state.dedupMap.set(sigKey, now + 1500);
   }
   return false;
 }
@@ -498,34 +492,21 @@ async function playAlertSoundAndWait(item, soundSpec, { waitForSynth = true } = 
   stopSharedAudio();
   const myToken = state.soundToken;
 
-  const repeatCount = item.type === "gift" ? Math.max(1, Number(item.repeatCount || 1)) : 1;
-  let totalPlayedMs = 0;
-
-  for (let i = 0; i < repeatCount; i += 1) {
-    if (myToken !== state.soundToken) return totalPlayedMs;
-    const res = await playSingleSound({
-      mode: soundSpec.mode,
-      volumePct: soundSpec.volumePct,
-      customSoundData: soundSpec.customSoundData,
-      fallbackMode: "default",
-      token: myToken
-    });
-    if (res?.locked) {
-      state.pendingSoundItem = item;
-      return totalPlayedMs;
-    }
-    if (res?.durationMs > 0) {
-      totalPlayedMs += res.durationMs;
-      if (soundSpec.mode !== "custom" && waitForSynth) {
-        await new Promise((r) => setTimeout(r, res.durationMs));
-      }
-    }
-    if (i < repeatCount - 1 && soundSpec.mode === "custom") {
-      totalPlayedMs += 140;
-      await new Promise((r) => setTimeout(r, 140));
-    }
+  const res = await playSingleSound({
+    mode: soundSpec.mode,
+    volumePct: soundSpec.volumePct,
+    customSoundData: soundSpec.customSoundData,
+    fallbackMode: "default",
+    token: myToken
+  });
+  if (res?.locked) {
+    state.pendingSoundItem = item;
+    return 0;
   }
-  return totalPlayedMs;
+  if (res?.durationMs > 0 && soundSpec.mode !== "custom" && waitForSynth) {
+    await new Promise((r) => setTimeout(r, res.durationMs));
+  }
+  return res?.durationMs || 0;
 }
 
 function bindAudioUnlockListeners() {
@@ -696,24 +677,18 @@ async function processAlertQueue() {
       const cfg = getAlertCfg(item.type);
       const soundSpec = resolveSoundSpec(item);
       const isCustomAudio = soundSpec.enabled && soundSpec.mode === "custom" && Boolean(soundSpec.customSoundData);
-      const repeatCount = item.type === "gift" ? Math.max(1, Number(item.repeatCount || 1)) : 1;
 
       const adminDurationSec = Math.max(1, Math.min(60, Number(item.duration ?? cfg.duration ?? 4)));
       const configuredMs = adminDurationSec * 1000;
       const exitMs = 320;
 
       if (isCustomAudio) {
-        let customTotalMs = 0;
         const singleMs = await probeAudioDurationMs(soundSpec.customSoundData);
-        if (singleMs > 0) {
-          customTotalMs = singleMs * repeatCount + 140 * Math.max(0, repeatCount - 1);
-        }
         const soundPromise = playAlertSoundAndWait(item, soundSpec, { waitForSynth: false });
-        const targetTotalMs = Math.max(configuredMs, customTotalMs);
+        const targetTotalMs = Math.max(configuredMs, singleMs);
         await Promise.all([waitMs(Math.max(500, targetTotalMs - exitMs)), soundPromise]);
         stopSharedAudio();
       } else {
-        // เสียงจากโค้ด: อ้างอิงระยะเวลาแสดงผลจาก Admin เสมอ ไม่รอหรืออ้างอิงความยาวเสียงรอบก่อน
         void playAlertSoundAndWait(item, soundSpec, { waitForSynth: false });
         await waitMs(Math.max(500, configuredMs - exitMs));
         stopSynthNodes();
@@ -756,6 +731,10 @@ function enqueueAlert(ev) {
   const cfg = getAlertCfg(mappedType);
   if (cfg.enabled === false) return;
 
+  if (isDuplicateAlert(ev, mappedType)) {
+    return;
+  }
+
   const repeatCount = Math.max(1, Number(ev?.repeatCount || 1));
   const giftMeta =
     mappedType === "gift" ? findKnownGift({ giftId: ev?.giftId, giftName: ev?.giftName }) : null;
@@ -763,36 +742,42 @@ function enqueueAlert(ev) {
   const unitCoins = Number(ev?.coins || giftMeta?.coins || 0);
   const user = ev?.nickname || ev?.uniqueId || ev?.user || "Viewer";
 
-  if (isDuplicateAlert(ev, mappedType, user, giftName, repeatCount, unitCoins)) {
-    return;
-  }
+  const baseText =
+    ev?.text ||
+    (mappedType === "follow"
+      ? "เริ่มติดตามช่อง"
+      : mappedType === "share"
+        ? "แชร์ไลฟ์แล้ว"
+        : mappedType === "view"
+          ? "แฟนตัวยงเข้าชม"
+          : "สมัครสมาชิกแล้ว");
 
-  const text =
+  const perGiftCoins =
     mappedType === "gift"
-      ? `ส่ง ${giftName} x${repeatCount}`
-      : ev?.text ||
-        (mappedType === "follow"
-          ? "เริ่มติดตามช่อง"
-          : mappedType === "share"
-            ? "แชร์ไลฟ์แล้ว"
-            : mappedType === "view"
-              ? "แฟนตัวยงเข้าชม"
-              : "สมัครสมาชิกแล้ว");
+      ? (Number(ev?.coins || 0) > repeatCount && repeatCount > 1
+          ? Math.round(Number(ev.coins) / repeatCount)
+          : unitCoins)
+      : 0;
 
-  state.queue.push({
-    id: ev?.id || `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
-    type: mappedType,
-    user,
-    text,
-    avatar: ev?.profilePictureUrl || ev?.avatar || "",
-    giftId: giftMeta?.id || ev?.giftId || "",
-    giftName,
-    giftImage: ev?.giftImage || giftMeta?.image || "",
-    coins: mappedType === "gift" ? unitCoins * repeatCount : 0,
-    repeatCount,
-    soundOverride: ev?.soundOverride || null,
-    duration: cfg.duration ?? 4
-  });
+  const baseId = ev?.id || `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+  const loops = mappedType === "gift" ? Math.min(20, repeatCount) : 1;
+
+  for (let i = 0; i < loops; i += 1) {
+    state.queue.push({
+      id: loops > 1 ? `${baseId}#${i + 1}` : baseId,
+      type: mappedType,
+      user,
+      text: mappedType === "gift" ? `ส่ง ${giftName} x1` : baseText,
+      avatar: ev?.profilePictureUrl || ev?.avatar || "",
+      giftId: giftMeta?.id || ev?.giftId || "",
+      giftName,
+      giftImage: ev?.giftImage || giftMeta?.image || "",
+      coins: perGiftCoins,
+      repeatCount: 1,
+      soundOverride: ev?.soundOverride || null,
+      duration: cfg.duration ?? 4
+    });
+  }
 
   void processAlertQueue();
 }
@@ -857,8 +842,8 @@ window.__testOverlayAlert = (ev = {}) => {
     eventType: "gift",
     nickname: "Test_User",
     giftName: "Rose",
-    repeatCount: 1,
-    coins: 5,
+    repeatCount: 3,
+    coins: 15,
     ...ev
   });
 };

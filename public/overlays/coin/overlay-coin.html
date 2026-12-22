@@ -11,10 +11,14 @@
 </head>
 
 <body class="overlay-body">
-  <main id="overlayStage" class="overlay-stage" aria-live="polite">
-    <section id="coinBoard" class="coin-board" data-layout="glass" data-mode="coin">
+  <main id="overlayStage" class="overlay-stage" data-anim="slide" aria-live="polite">
+    <section id="coinBoard" class="coin-board is-active" data-layout="glass" data-metric="coin" data-combo-layout-bg="on">
       <header id="coinTitle" class="coin-title">อันดับเหรียญ</header>
       <ul id="coinList" class="coin-list"></ul>
+    </section>
+    <section id="coinBoardSecondary" class="coin-board board-secondary" data-layout="glass" data-metric="like" data-combo-layout-bg="on" hidden>
+      <header id="coinTitleSecondary" class="coin-title">อันดับกดใจ</header>
+      <ul id="coinListSecondary" class="coin-list"></ul>
     </section>
   </main>
 

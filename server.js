@@ -254,60 +254,55 @@ function normalizeGiftDelta(userId, eventData = {}) {
 
   const userKey = String(eventData.uniqueId || eventData.nickname || "viewer").trim().toLowerCase();
   const giftId = normalizeGiftId(eventData.giftId ?? eventData.id ?? "gift");
-  const repeatCount = Math.max(1, Number(eventData.repeatCount ?? eventData.repeat_count ?? 1) || 1);
-  const unitCoins = Math.max(0, Number(eventData.coins ?? eventData.diamondCount ?? 0) || 0);
+  const repeatCount = Math.max(
+    1,
+    Number(eventData.rawRepeatCount ?? eventData.repeatCount ?? eventData.repeat_count ?? 1) || 1
+  );
+  const unitCoins = Math.max(0, Number(eventData.diamondCount ?? eventData.coins ?? 0) || 0);
   const explicitTotal = Number(eventData.totalDiamondCount ?? eventData.total_diamond_count ?? 0);
   const currentTotalCoins = explicitTotal > 0 ? explicitTotal : unitCoins * repeatCount;
 
   const isStreakable = Number(eventData.giftType) === 1 || eventData.repeatEnd !== undefined;
   const isStreakFinished = eventData.repeatEnd === 1 || eventData.repeatEnd === true;
 
-  let deltaCoins = currentTotalCoins;
-  let deltaRepeat = repeatCount;
-
-  if (isStreakable) {
-    const totals = getUserMap(streakTotalsByUser, userId);
-    const repeats = getUserMap(streakRepeatsByUser, userId);
-    const groupKey = String(eventData.groupId || eventData.repeatId || "default");
-    const streakKey = `${userKey}_${giftId}_${groupKey}`;
-
-    const prevCoins = totals.get(streakKey) || 0;
-    const prevRepeat = repeats.get(streakKey) || 0;
-
-    deltaCoins = currentTotalCoins >= prevCoins ? currentTotalCoins - prevCoins : currentTotalCoins;
-    totals.set(streakKey, currentTotalCoins);
-
-    deltaRepeat = repeatCount >= prevRepeat ? Math.max(1, repeatCount - prevRepeat) : repeatCount;
-    repeats.set(streakKey, repeatCount);
-
-    if (isStreakFinished) {
-      setTimeout(() => {
-        totals.delete(streakKey);
-        repeats.delete(streakKey);
-      }, 8000);
-    }
-  } else {
-    const nonStreakKey = `gift:${userKey}:${giftId}:${currentTotalCoins}:${repeatCount}`;
+  if (!isStreakable) {
+    const nonStreakKey = `gift:${userKey}:${giftId}:${currentTotalCoins}:${repeatCount}:${eventData.msgId || eventData.id || ""}`;
     if (dedupStore.has(nonStreakKey)) return null;
-    dedupStore.set(nonStreakKey, now + 2000);
+    dedupStore.set(nonStreakKey, now + 1500);
+    return {
+      coins: currentTotalCoins,
+      repeatCount
+    };
   }
 
-  const eventId = String(eventData.eventId || eventData.msgId || eventData.streakId || "").trim();
-  if (eventId) {
-    const idKey = `id:${eventId}`;
-    if (dedupStore.has(idKey)) return null;
-    dedupStore.set(idKey, now + 4000);
+  const totals = getUserMap(streakTotalsByUser, userId);
+  const repeats = getUserMap(streakRepeatsByUser, userId);
+  const groupKey = String(eventData.groupId || eventData.repeatId || "default");
+  const streakKey = `${userKey}_${giftId}_${groupKey}`;
+
+  const prevCoins = totals.get(streakKey) || 0;
+  const prevRepeat = repeats.get(streakKey) || 0;
+
+  const deltaCoins = currentTotalCoins >= prevCoins ? currentTotalCoins - prevCoins : currentTotalCoins;
+  const deltaRepeat = repeatCount >= prevRepeat ? repeatCount - prevRepeat : repeatCount;
+
+  totals.set(streakKey, currentTotalCoins);
+  repeats.set(streakKey, repeatCount);
+
+  if (isStreakFinished) {
+    setTimeout(() => {
+      totals.delete(streakKey);
+      repeats.delete(streakKey);
+    }, 8000);
   }
 
-  if (deltaCoins <= 0 && unitCoins > 0) return null;
-
-  const sigKey = `ev:${userKey}:${giftId}:${deltaCoins}:${deltaRepeat}`;
-  if (dedupStore.has(sigKey)) return null;
-  dedupStore.set(sigKey, now + 1500);
+  if (deltaRepeat <= 0 && deltaCoins <= 0) {
+    return null;
+  }
 
   return {
-    coins: deltaCoins > 0 ? deltaCoins : unitCoins * deltaRepeat,
-    repeatCount: deltaRepeat
+    coins: deltaCoins > 0 ? deltaCoins : unitCoins * Math.max(1, deltaRepeat),
+    repeatCount: Math.max(1, deltaRepeat)
   };
 }
 

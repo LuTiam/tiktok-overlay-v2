@@ -1140,18 +1140,47 @@ function handleAdminWsMessage(payload) {
     if (payload.type === "alertEvent" && payload.eventData) {
         const ev = payload.eventData;
         const kind = String(ev.eventType || ev.type || "follow").toLowerCase();
-        const mappedType = kind === "gift" ? "gift" : kind === "share" ? "share" : (kind === "superfan" || kind === "view") ? "view" : (kind === "subscribe" || kind === "sub") ? "sub" : "follow";
+        const mappedType =
+            kind === "gift" ? "gift"
+            : kind === "share" ? "share"
+            : (kind === "superfan" || kind === "view") ? "view"
+            : (kind === "subscribe" || kind === "sub") ? "sub"
+            : "follow";
+
         if (mappedType === "gift") {
-            if (isDuplicateAdminGiftEvent(ev)) return;
+            const rep = Math.max(1, Number(ev.repeatCount || 1));
+            console.log("[ADMIN WS GIFT]", {
+                user: ev.nickname || ev.uniqueId,
+                gift: ev.giftName,
+                repeatCount: rep,
+                repeatEnd: ev.repeatEnd,
+                groupId: ev.groupId,
+                coins: ev.coins,
+                msgId: ev.msgId
+            });
             enqueueGiftAlerts({
-                user: ev.nickname || ev.uniqueId || "Viewer", avatar: ev.profilePictureUrl || "",
-                giftId: ev.giftId || "", giftName: ev.giftName || "Gift", giftImage: ev.giftImage || "",
-                giftCoins: Number(ev.coins || 0), repeatCount: Number(ev.repeatCount || 1),
+                user: ev.nickname || ev.uniqueId || "Viewer",
+                avatar: ev.profilePictureUrl || "",
+                giftId: ev.giftId || "",
+                giftName: ev.giftName || "Gift",
+                giftImage: ev.giftImage || "",
+                giftCoins: Number(ev.coins || 0),
+                repeatCount: rep,
                 skipDedup: true
             });
         } else {
-            const sampleMap = { follow: "เริ่มติดตามช่อง", share: "แชร์ไลฟ์แล้ว", view: "แฟนตัวยงเข้าชม", sub: "สมัครสมาชิกแล้ว" };
-            enqueueAlertItem({ type: mappedType, user: ev.nickname || ev.uniqueId || "Viewer", text: sampleMap[mappedType], avatar: ev.profilePictureUrl || "" });
+            const sampleMap = {
+                follow: "เริ่มติดตามช่อง",
+                share: "แชร์ไลฟ์แล้ว",
+                view: "แฟนตัวยงเข้าชม",
+                sub: "สมัครสมาชิกแล้ว"
+            };
+            enqueueAlertItem({
+                type: mappedType,
+                user: ev.nickname || ev.uniqueId || "Viewer",
+                text: sampleMap[mappedType],
+                avatar: ev.profilePictureUrl || ""
+            });
         }
     }
 }

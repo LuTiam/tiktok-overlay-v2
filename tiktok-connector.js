@@ -517,28 +517,54 @@ export function createTikTokConnector({
       const giftId = normalizeGiftId(data.giftId ?? data.gift?.id ?? 'gift');
       const giftName = String(data.giftName || data.gift?.name || `Gift #${giftId}`).trim();
       const giftImage = extractGiftImageUrl(data);
-      const unitCoins = Math.max(0, Number(data.diamondCount ?? data.gift?.diamondCount ?? data.coins ?? 1) || 0);
+      const hasExplicitUnitCoins =
+        data.diamondCount !== undefined || data.gift?.diamondCount !== undefined || data.coins !== undefined;
+      const unitCoins = hasExplicitUnitCoins
+        ? Math.max(0, Number(data.diamondCount ?? data.gift?.diamondCount ?? data.coins ?? 0) || 0)
+        : 0;
       const repeatCount = Math.max(1, Number(data.repeatCount || 1));
-      const streakCoins = Number(data.totalDiamondCount) > 0 ? Number(data.totalDiamondCount) : unitCoins * repeatCount;
+      const totalDiamondCount = Number(data.totalDiamondCount || 0);
+      const streakCoins = totalDiamondCount > 0 ? totalDiamondCount : unitCoins * repeatCount;
+      const groupId = String(data.groupId || data.repeatId || 'default');
+      const msgId = String(data.msgId || data.eventId || data.streakId || '');
+      const isStreakFinished = data.repeatEnd === 1 || data.repeatEnd === true;
+      const isStreakable = Number(data.giftType) === 1 || data.repeatEnd !== undefined;
+
+      console.log('[RAW GIFT]', {
+        user: displayId,
+        giftId,
+        giftName,
+        giftType: data.giftType,
+        repeatCount,
+        repeatEnd: data.repeatEnd,
+        diamondCount: data.diamondCount,
+        totalDiamondCount,
+        groupId,
+        msgId
+      });
+
+      const streakKey = `${userKey}_${giftId}_${groupId}`;
+      const prevCoins = giftStreakTotals.get(streakKey) || 0;
+      const prevRepeat = giftStreakRepeatCounts.get(streakKey) || 0;
 
       let deltaCoins = streakCoins;
       let deltaRepeat = repeatCount;
-      const isStreakable = Number(data.giftType) === 1 || data.repeatEnd !== undefined;
 
       if (isStreakable) {
-        const streakKey = `${userKey}_${giftId}_${String(data.groupId || data.repeatId || 'default')}`;
-        const prevCoins = giftStreakTotals.get(streakKey) || 0;
-        const prevRepeat = giftStreakRepeatCounts.get(streakKey) || 0;
         deltaCoins = streakCoins >= prevCoins ? streakCoins - prevCoins : streakCoins;
-        deltaRepeat = repeatCount >= prevRepeat ? Math.max(1, repeatCount - prevRepeat) : repeatCount;
+        deltaRepeat = repeatCount >= prevRepeat ? repeatCount - prevRepeat : repeatCount;
+
         giftStreakTotals.set(streakKey, streakCoins);
         giftStreakRepeatCounts.set(streakKey, repeatCount);
-        if (data.repeatEnd === 1 || data.repeatEnd === true) {
+
+        if (isStreakFinished) {
           setTimeout(() => {
             giftStreakTotals.delete(streakKey);
             giftStreakRepeatCounts.delete(streakKey);
           }, 8000);
         }
+
+        if (deltaRepeat <= 0 && deltaCoins <= 0) return;
       } else {
         const dedupKey = `gift_${userKey}_${giftId}_${streakCoins}_${repeatCount}`;
         const lastSeen = recentGiftEventTimestamps.get(dedupKey) || 0;
@@ -547,13 +573,11 @@ export function createTikTokConnector({
         setTimeout(() => recentGiftEventTimestamps.delete(dedupKey), 5000);
       }
 
-      if (deltaCoins <= 0) return;
-
       const profilePictureUrl = avatarCache.get(userKey) || extractAvatarUrl(u) || '';
       const record = userGifts.get(userKey) || { nickname, coins: 0, profilePictureUrl };
       record.nickname = nickname;
       if (profilePictureUrl) record.profilePictureUrl = profilePictureUrl;
-      record.coins += deltaCoins;
+      record.coins += Math.max(0, deltaCoins);
       userGifts.set(userKey, record);
 
       const giftItem = {
@@ -566,15 +590,22 @@ export function createTikTokConnector({
 
       const giftEvent = {
         id: `${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+        msgId,
         eventType: 'gift',
         giftId,
         giftName,
         giftImage,
+        giftType: data.giftType,
+        repeatEnd: data.repeatEnd,
+        groupId,
         nickname,
         uniqueId: displayId,
         profilePictureUrl,
-        coins: deltaCoins,
-        repeatCount: deltaRepeat,
+        coins: Math.max(0, deltaCoins),
+        diamondCount: unitCoins,
+        totalDiamondCount: streakCoins,
+        repeatCount: Math.max(1, deltaRepeat),
+        rawRepeatCount: repeatCount,
         timestamp: Date.now()
       };
       onAlertEvent?.(giftEvent);

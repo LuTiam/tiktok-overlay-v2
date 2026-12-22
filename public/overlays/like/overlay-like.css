@@ -7,6 +7,7 @@
   --overlay-bg: rgba(23, 20, 28, 0);
   --overlay-border: 1px solid rgba(255, 92, 147, 0.45);
   --overlay-scale: 1;
+  --stage-scale: 1;
 }
 
 * {
@@ -25,12 +26,18 @@ body.overlay-body {
 }
 
 .overlay-stage {
+  position: relative;
   width: 100%;
   height: 100%;
   padding: 20px;
   display: flex;
   align-items: flex-start;
   justify-content: flex-start;
+}
+
+.overlay-stage.is-combo {
+  transform: scale(var(--stage-scale));
+  transform-origin: top left;
 }
 
 .like-board {
@@ -44,7 +51,68 @@ body.overlay-body {
   backdrop-filter: blur(10px);
   transform: scale(var(--overlay-scale));
   transform-origin: top left;
-  transition: transform 0.2s ease, background 0.2s ease, border-color 0.2s ease;
+  transition: transform 0.2s ease, background 0.2s ease, border-color 0.2s ease, opacity 0.35s ease;
+}
+
+.overlay-stage.is-combo .like-board {
+  position: absolute;
+  top: 20px;
+  left: 20px;
+  transform: scale(1);
+  opacity: 0;
+  pointer-events: none;
+  z-index: 1;
+}
+
+.overlay-stage.is-combo .like-board.is-exit {
+  opacity: 1;
+  z-index: 2;
+}
+
+.overlay-stage.is-combo .like-board.is-active {
+  opacity: 1;
+  pointer-events: auto;
+  z-index: 3;
+}
+
+.overlay-stage.is-combo[data-anim="slide"] .like-board {
+  transform: translateX(36px);
+}
+.overlay-stage.is-combo[data-anim="slide"] .like-board.is-active {
+  transform: translateX(0);
+}
+.overlay-stage.is-combo[data-anim="slide"] .like-board.is-exit {
+  transform: translateX(-36px);
+  opacity: 0;
+}
+
+.overlay-stage.is-combo[data-anim="flip"] .like-board {
+  transform: rotateX(-75deg);
+  transform-origin: top center;
+}
+.overlay-stage.is-combo[data-anim="flip"] .like-board.is-active {
+  transform: rotateX(0deg);
+}
+.overlay-stage.is-combo[data-anim="flip"] .like-board.is-exit {
+  transform: rotateX(75deg);
+  opacity: 0;
+}
+
+.overlay-stage.is-combo[data-anim="fade"] .like-board {
+  transform: scale(0.97);
+}
+.overlay-stage.is-combo[data-anim="fade"] .like-board.is-active {
+  transform: scale(1);
+}
+.overlay-stage.is-combo[data-anim="fade"] .like-board.is-exit {
+  opacity: 0;
+}
+
+.like-board[data-combo-layout-bg="off"] {
+  background: transparent !important;
+  border-color: transparent !important;
+  backdrop-filter: none;
+  box-shadow: none;
 }
 
 .like-board.no-border,
